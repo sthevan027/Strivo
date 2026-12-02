@@ -1,24 +1,26 @@
-import { RingAvatar } from "@/src/components/strivo/RingAvatar";
-import { useAuth } from "@/src/contexts/AuthContext";
+import { ContentCard } from "@/src/components/strivo/ContentCard";
+import { StoryBubble } from "@/src/components/strivo/StoryBubble";
+import { Button } from "@/src/components/ui/Button";
 import { supabase } from "@/src/lib/supabase";
-import { colors, displayFont, radii } from "@/src/theme/strivo";
+import { colors, displayFont, fonts } from "@/src/theme/strivo";
 import { useRouter } from "expo-router";
-import { Bookmark, Heart, MessageCircle, MoreHorizontal, Plus, Search, Send } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { Bell, Plus } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
-  Image,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// ── tipos ──────────────────────────────────────────────────────────────────
+// Tela Início — protótipo: design/prototype/Main.dc.html
+// Cabeçalho com o logo, barra de stories e grade de conteúdos em duas colunas.
 
 interface MediaItem {
   id: number;
@@ -35,297 +37,257 @@ interface FeedPost {
   media: MediaItem[];
 }
 
-interface TopStreamer {
-  rank: number;
+interface RankedUser {
   id: string;
   name: string;
   username: string | null;
   avatar: string | null;
-  post_count: number;
-  follower_count: number;
 }
-
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "BOM DIA";
-  if (hour < 18) return "BOA TARDE";
-  return "BOA NOITE";
-}
-
-function timeAgo(iso: string) {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diffMs / 60000);
-  if (min < 1) return "agora";
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  if (h < 24) return `${h} h`;
-  return `${Math.floor(h / 24)} d`;
-}
-
-// ── sub-componentes ────────────────────────────────────────────────────────
-
-function FeedHeader({
-  topStreamers,
-  router,
-  userAvatar,
-}: {
-  topStreamers: TopStreamer[] | null;
-  router: ReturnType<typeof useRouter>;
-  userAvatar?: string | null;
-}) {
-  return (
-    <View>
-      <View style={styles.greetingRow}>
-        <View>
-          <Text style={styles.eyebrow}>{greeting()}</Text>
-          <Text style={styles.greetingTitle}>O que rolou hoje</Text>
-        </View>
-        <TouchableOpacity onPress={() => router.navigate("/(tabs)/profile")} style={styles.headerAvatarWrap}>
-          <RingAvatar uri={userAvatar} size={38} ring="none" />
-          <View style={styles.onlineDot} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.headerActionsRow}>
-        <TouchableOpacity onPress={() => router.navigate("/(tabs)/search")} style={styles.iconButton}>
-          <Search color={colors.text} size={20} strokeWidth={2.2} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => router.push("/screens/create/create-post")} style={styles.iconButton}>
-          <Plus color={colors.text} size={21} strokeWidth={2.2} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.storiesSection}>
-        <Text style={styles.sectionLabel}>Stories</Text>
-
-        {!topStreamers ? (
-          <ActivityIndicator color={colors.accent} style={{ marginVertical: 16 }} />
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.storiesList}
-          >
-            <TouchableOpacity style={styles.storyItem} onPress={() => router.push("/screens/story-screen")}>
-              <View>
-                <RingAvatar uri={userAvatar} size={48} ring="none" />
-                <View style={styles.addStoryBadge}>
-                  <Plus color={colors.bg} size={13} strokeWidth={3} />
-                </View>
-              </View>
-              <Text style={styles.storyName} numberOfLines={1}>Seu story</Text>
-            </TouchableOpacity>
-            {topStreamers.map((s) => (
-              <TouchableOpacity key={s.id} style={styles.storyItem} onPress={() => router.push("/screens/profile/other-user-profile")}>
-                <RingAvatar uri={s.avatar} size={48} ring="active" />
-                <Text style={styles.storyName} numberOfLines={1}>{s.username ?? s.name}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        )}
-      </View>
-
-      <View style={styles.divider} />
-    </View>
-  );
-}
-
-// ── tela principal ─────────────────────────────────────────────────────────
 
 const LIMIT = 20;
+// Alturas das miniaturas, alternadas como no protótipo para formar a grade.
+const TALL = 236;
+const SHORT = 180;
+
+function mediaUrl(media: MediaItem) {
+  return supabase.storage.from("posts").getPublicUrl(media.path).data.publicUrl;
+}
+
+/** Divide os posts em duas colunas, alternando cartões altos e baixos. */
+function toColumns(posts: FeedPost[]) {
+  const left: { post: FeedPost; height: number }[] = [];
+  const right: { post: FeedPost; height: number }[] = [];
+  posts.forEach((post, i) => {
+    const row = Math.floor(i / 2);
+    const tallOnLeft = row % 2 === 0;
+    if (i % 2 === 0) left.push({ post, height: tallOnLeft ? TALL : SHORT });
+    else right.push({ post, height: tallOnLeft ? SHORT : TALL });
+  });
+  return [left, right];
+}
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { user } = useAuth();
-  const [topStreamers, setTopStreamers] = useState<TopStreamer[] | null>(null);
+  const [stories, setStories] = useState<RankedUser[]>([]);
   const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [likedPosts, setLikedPosts] = useState<Record<number, boolean>>({});
-  const [savedPosts, setSavedPosts] = useState<Record<number, boolean>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [lastPost, setLastPost] = useState<{ created_at: string; id: number } | null>(null);
+  const cursor = useRef<{ created_at: string; id: number } | null>(null);
 
-  async function loadTopStreamers() {
-    const { data } = await supabase.rpc("get_ranking", { p_limit: 5 });
-    setTopStreamers(
-      (data ?? []).map((r: Omit<TopStreamer, "rank">, i: number) => ({ ...r, rank: i + 1 }))
-    );
-  }
+  // Ainda não existe tabela de stories nem de lives: por enquanto a barra mostra
+  // os perfis do ranking, como a versão anterior do Início fazia.
+  const loadStories = useCallback(async () => {
+    const { data } = await supabase.rpc("get_ranking", { p_limit: 10 });
+    setStories((data ?? []) as RankedUser[]);
+  }, []);
 
-  async function loadFeed(reset = false) {
+  const loadFeed = useCallback(async (reset: boolean) => {
     try {
-      const cursor = reset ? null : lastPost;
+      const from = reset ? null : cursor.current;
       const { data, error } = await supabase.rpc("get_feed", {
         p_limit: LIMIT + 1,
-        p_cursor_at: cursor?.created_at ?? null,
-        p_cursor_id: cursor?.id ?? null,
+        p_cursor_at: from?.created_at ?? null,
+        p_cursor_id: from?.id ?? null,
       });
       if (error) throw error;
       const rows: FeedPost[] = data ?? [];
       const hasNext = rows.length > LIMIT;
       const items = hasNext ? rows.slice(0, LIMIT) : rows;
-      if (reset) {
-        setPosts(items);
-      } else {
-        setPosts((prev) => [...prev, ...items]);
-      }
+      setPosts((prev) => (reset ? items : [...prev, ...items]));
       setHasMore(hasNext);
-      if (items.length > 0) {
-        const last = items[items.length - 1];
-        setLastPost({ created_at: last.created_at, id: last.id });
-      }
+      const last = items[items.length - 1];
+      if (last) cursor.current = { created_at: last.created_at, id: last.id };
     } catch (err) {
       console.log("Erro feed:", err);
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setLoadingMore(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    loadTopStreamers();
-    loadFeed(true);
-  }, []);
+    const load = async () => {
+      await Promise.all([loadStories(), loadFeed(true)]);
+    };
+    load();
+  }, [loadStories, loadFeed]);
 
   function onRefresh() {
     setRefreshing(true);
-    setLastPost(null);
-    loadTopStreamers();
+    cursor.current = null;
+    loadStories();
     loadFeed(true);
   }
 
-  function mediaUrl(media: MediaItem) {
-    return supabase.storage.from("posts").getPublicUrl(media.path).data.publicUrl;
+  function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    const nearEnd = layoutMeasurement.height + contentOffset.y >= contentSize.height - 400;
+    if (nearEnd && hasMore && !loadingMore && !loading) {
+      setLoadingMore(true);
+      loadFeed(false);
+    }
   }
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator color={colors.accent} size="large" />
-      </SafeAreaView>
-    );
-  }
+  const openProfile = (userId: string) =>
+    router.push({ pathname: "/screens/profile/other-user-profile", params: { userId } });
+
+  const columns = toColumns(posts);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <FlatList
-        data={posts}
-        keyExtractor={(item) => String(item.id)}
-        ListHeaderComponent={<FeedHeader topStreamers={topStreamers} router={router} userAvatar={user?.avatar} />}
+      <View style={styles.header}>
+        <View style={styles.logo} accessibilityRole="header" accessibilityLabel="Strivo">
+          <Text style={styles.logoText}>strivo</Text>
+          <View style={styles.logoDot} />
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => router.push("/screens/create/create-post")}
+            style={styles.headerButton}
+            accessibilityRole="button"
+            accessibilityLabel="Criar"
+          >
+            <Plus size={26} color={colors.text} strokeWidth={1.8} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push("/screens/notifications")}
+            style={styles.headerButton}
+            accessibilityRole="button"
+            accessibilityLabel="Notificações"
+          >
+            <Bell size={24} color={colors.text} strokeWidth={1.8} />
+            <View style={styles.badge} />
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={200}
+        showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.text} />
         }
-        onEndReached={() => { if (hasMore && !loading) loadFeed(); }}
-        onEndReachedThreshold={0.3}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        ListEmptyComponent={
-          <View style={styles.center}>
-            <Text style={styles.emptyText}>Nenhum post ainda.</Text>
-            <Text style={styles.emptySubText}>Seja o primeiro a publicar!</Text>
+        contentContainerStyle={styles.scrollContent}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.stories}
+        >
+          <StoryBubble own label="Seu storie" onPress={() => router.push("/screens/story-screen")} />
+          {stories.map((s) => (
+            <StoryBubble
+              key={s.id}
+              label={s.username ?? s.name}
+              uri={s.avatar}
+              seed={s.id}
+              state="new"
+              onPress={() => openProfile(s.id)}
+            />
+          ))}
+        </ScrollView>
+
+        {loading ? (
+          <ActivityIndicator color={colors.text} style={styles.loading} />
+        ) : posts.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>Nada por aqui ainda</Text>
+            <Text style={styles.emptyText}>
+              Siga pessoas ou publique algo para ver conteúdos no seu início.
+            </Text>
+            <Button
+              label="Criar publicação"
+              shape="pill"
+              onPress={() => router.push("/screens/create/create-post")}
+              style={styles.emptyButton}
+            />
           </View>
-        }
-        renderItem={({ item }) => {
-          const hasMedia = item.media.length > 0;
-          const liked = !!likedPosts[item.id];
-          const saved = !!savedPosts[item.id];
-
-          return (
-            <View style={hasMedia ? styles.mediaCard : styles.textCard}>
-              <View style={styles.postHeader}>
-                <Image
-                  source={{ uri: item.author.avatar ?? `https://i.pravatar.cc/150?u=${item.author.id}` }}
-                  style={styles.avatar}
-                />
-                <Text style={styles.authorName} numberOfLines={1}>{item.author.name}</Text>
-                <Text style={styles.postTime}>{timeAgo(item.created_at)}</Text>
+        ) : (
+          <View style={styles.grid}>
+            {columns.map((col, c) => (
+              <View key={c} style={styles.column}>
+                {col.map(({ post, height }) => {
+                  const media = post.media[0];
+                  const isVideo = media?.kind === "video";
+                  return (
+                    <ContentCard
+                      key={post.id}
+                      title={post.caption}
+                      author={post.author}
+                      height={height}
+                      imageUrl={media && !isVideo ? mediaUrl(media) : null}
+                      isVideo={isVideo}
+                      onAuthorPress={() => openProfile(post.author.id)}
+                    />
+                  );
+                })}
               </View>
+            ))}
+          </View>
+        )}
 
-              {hasMedia ? (
-                <Image
-                  source={{ uri: mediaUrl(item.media[0]) }}
-                  style={styles.postImage}
-                  resizeMode="cover"
-                />
-              ) : item.caption ? (
-                <Text style={styles.captionLarge}>{item.caption}</Text>
-              ) : null}
-
-              {hasMedia && item.caption ? (
-                <Text style={styles.caption}>{item.caption}</Text>
-              ) : null}
-
-              <View style={styles.postActions}>
-                <TouchableOpacity
-                  style={styles.actionItem}
-                  onPress={() => setLikedPosts((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
-                >
-                  <Heart color={liked ? colors.danger : colors.textMuted} fill={liked ? colors.danger : "transparent"} size={17} strokeWidth={1.8} />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionItem} onPress={() => {}}>
-                  <MessageCircle color={colors.textMuted} size={17} strokeWidth={1.8} />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionItem} onPress={() => {}}>
-                  <Send color={colors.textMuted} size={17} strokeWidth={1.8} />
-                </TouchableOpacity>
-                <View style={{ flex: 1 }} />
-                <TouchableOpacity
-                  style={styles.actionItem}
-                  onPress={() => setSavedPosts((prev) => ({ ...prev, [item.id]: !prev[item.id] }))}
-                >
-                  <Bookmark color={colors.textMuted} fill={saved ? colors.textMuted : "transparent"} size={17} strokeWidth={1.8} />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.actionItem}>
-                  <MoreHorizontal color={colors.textMuted} size={17} strokeWidth={1.8} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        }}
-      />
+        {loadingMore ? <ActivityIndicator color={colors.textMuted} style={styles.more} /> : null}
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
-// ── estilos ────────────────────────────────────────────────────────────────
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  center: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center" },
 
-  greetingRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingHorizontal: 18, paddingTop: 18, paddingBottom: 4 },
-  eyebrow: { fontSize: 12.5, fontWeight: "600", color: colors.accentSoft, letterSpacing: 0.4 },
-  greetingTitle: { fontSize: 21, marginTop: 3, color: colors.textStrong, ...displayFont },
-  headerAvatarWrap: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  onlineDot: { position: "absolute", top: 3, right: 3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.bg },
+  header: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 16,
+    paddingRight: 6,
+  },
+  logo: { flexDirection: "row", alignItems: "flex-end" },
+  logoText: { ...displayFont, fontSize: 26, letterSpacing: -0.5, color: colors.text },
+  logoDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 2,
+    backgroundColor: colors.brand,
+    marginLeft: 3,
+    marginBottom: 7,
+  },
+  headerActions: { flexDirection: "row" },
+  headerButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  badge: {
+    position: "absolute",
+    top: 9,
+    right: 10,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.live,
+    borderWidth: 2,
+    borderColor: colors.bg,
+  },
 
-  headerActionsRow: { flexDirection: "row", justifyContent: "flex-end", gap: 14, paddingHorizontal: 18, marginTop: -30, marginBottom: 4 },
-  iconButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  scrollContent: { paddingBottom: 24 },
+  stories: { gap: 6, paddingTop: 6, paddingBottom: 14, paddingHorizontal: 10 },
 
-  storiesSection: { paddingVertical: 16 },
-  sectionLabel: { fontSize: 12, fontWeight: "700", letterSpacing: 0.5, color: colors.textMuted, textTransform: "uppercase", paddingHorizontal: 18, marginBottom: 10 },
-  storiesList: { paddingHorizontal: 18, gap: 16, flexDirection: "row" },
-  storyItem: { alignItems: "center", width: 56 },
-  addStoryBadge: { position: "absolute", right: -2, bottom: -1, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, borderWidth: 2.5, borderColor: colors.bg, alignItems: "center", justifyContent: "center" },
-  storyName: { fontSize: 11, fontWeight: "600", color: colors.textMuted, marginTop: 6, textAlign: "center" },
+  grid: { flexDirection: "row", gap: 12, paddingHorizontal: 14 },
+  column: { flex: 1, minWidth: 0 },
 
-  divider: { height: 1, backgroundColor: colors.divider, marginHorizontal: 18, marginBottom: 14 },
+  loading: { marginTop: 48 },
+  more: { marginVertical: 16 },
 
-  emptyText: { color: colors.textStrong, fontSize: 16, fontWeight: "bold" },
-  emptySubText: { color: colors.textDim, fontSize: 13, marginTop: 4 },
-
-  mediaCard: { backgroundColor: colors.surface, borderRadius: radii.xl, marginHorizontal: 14, marginBottom: 12, overflow: "hidden", shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 10 } },
-  textCard: { backgroundColor: colors.surface, borderRadius: radii.xl, marginHorizontal: 14, marginBottom: 12, shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 10 } },
-
-  postHeader: { flexDirection: "row", alignItems: "center", gap: 9, padding: 14, paddingBottom: 10 },
-  avatar: { width: 32, height: 32, borderRadius: 16 },
-  authorName: { flex: 1, fontWeight: "700", fontSize: 13.5, letterSpacing: -0.1, color: colors.textStrong },
-  postTime: { fontSize: 11.5, color: colors.textDim },
-
-  postImage: { width: "100%", aspectRatio: 1, backgroundColor: colors.divider },
-  captionLarge: { fontSize: 14, lineHeight: 19, color: colors.prose, paddingHorizontal: 14, paddingBottom: 4 },
-  caption: { fontSize: 14, lineHeight: 19, color: colors.prose, padding: 14, paddingTop: 10 },
-
-  postActions: { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingBottom: 12, paddingTop: 2 },
-  actionItem: { padding: 8, marginHorizontal: -2 },
+  empty: { alignItems: "center", paddingHorizontal: 36, paddingTop: 56, gap: 10 },
+  emptyTitle: { ...displayFont, fontSize: 18, color: colors.text, textAlign: "center" },
+  emptyText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.textMuted,
+    textAlign: "center",
+  },
+  emptyButton: { marginTop: 8 },
 });

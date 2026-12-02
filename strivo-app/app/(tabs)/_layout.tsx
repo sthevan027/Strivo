@@ -24,7 +24,8 @@ export default function TabsLayout() {
   const [currentAccount, setCurrentAccount] = useState<Account>({
     id: "1",
     username: "usuario",
-    avatar: "https://i.pravatar.cc/150",
+    // Sem foto, a aba mostra o ícone de pessoa, como no protótipo.
+    avatar: "",
     isActive: true,
   });
 
