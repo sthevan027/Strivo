@@ -1,11 +1,21 @@
 import AccountSwitcher, { Account } from "@/src/components/account-swittcher";
 import { useAuth } from "@/src/contexts/AuthContext";
-import { colors } from "@/src/theme/strivo";
+import { colors, tabBar } from "@/src/theme/strivo";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Clapperboard, Home, Search, User, Video } from "lucide-react-native";
+import {
+  Home,
+  MessagesSquare,
+  Radio,
+  Search,
+  SquarePlay,
+  User,
+} from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Image, TouchableOpacity } from "react-native";
+
+// Protótipo: ícone ativo branco com traço 2.2; inativo cinza com traço 1.7.
+const stroke = (focused: boolean) => (focused ? 2.2 : 1.7);
 
 export default function TabsLayout() {
   const { user } = useAuth();
@@ -57,88 +67,103 @@ export default function TabsLayout() {
       <Tabs
         screenOptions={{
           headerShown: false,
-          tabBarActiveTintColor: colors.accent,
-          tabBarInactiveTintColor: colors.textDim,
+          tabBarActiveTintColor: colors.text,
+          tabBarInactiveTintColor: colors.textMuted,
           tabBarShowLabel: false,
+          sceneStyle: { backgroundColor: colors.bg },
           tabBarStyle: {
-            position: "absolute",
-            left: 20,
-            right: 20,
-            bottom: 18,
-            height: 62,
-            borderRadius: 31,
-            backgroundColor: "rgba(30,34,29,0.92)",
-            borderTopWidth: 0,
-            borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.10)",
+            height: tabBar.height,
+            backgroundColor: colors.bg,
+            borderTopWidth: 1,
+            borderTopColor: colors.divider,
+            paddingTop: 6,
             elevation: 0,
-            shadowColor: "#000",
-            shadowOpacity: 0.35,
-            shadowRadius: 20,
-            shadowOffset: { width: 0, height: 10 },
+            shadowOpacity: 0,
           },
-          tabBarItemStyle: { paddingTop: 4 },
         }}
       >
         <Tabs.Screen
           name="home"
           options={{
-            title: "",
-            tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
-          }}
-        />
-
-        <Tabs.Screen
-          name="screens/searchScreen"
-          options={{
-            title: "",
-            tabBarIcon: ({ color, size }) => (
-              <Search color={color} size={size} />
+            title: "Início",
+            tabBarAccessibilityLabel: "Início",
+            tabBarIcon: ({ color, focused }) => (
+              <Home
+                color={color}
+                size={tabBar.iconSize}
+                strokeWidth={stroke(focused)}
+                fill={focused ? color : "transparent"}
+              />
             ),
           }}
         />
 
         <Tabs.Screen
-          name="screens/streams"
+          name="search"
           options={{
-            title: "",
-            tabBarIcon: ({ color, size }) => (
-              <Video color={color} size={size} />
+            title: "Pesquisar",
+            tabBarAccessibilityLabel: "Pesquisar",
+            tabBarIcon: ({ color, focused }) => (
+              <Search color={color} size={tabBar.iconSize} strokeWidth={stroke(focused)} />
             ),
           }}
         />
 
         <Tabs.Screen
-          name="screens/reels"
+          name="lives"
           options={{
-            title: "",
-            tabBarIcon: ({ color, size }) => (
-              <Clapperboard color={color} size={size} />
+            title: "Lives",
+            tabBarAccessibilityLabel: "Lives",
+            tabBarIcon: ({ color, focused }) => (
+              <Radio color={color} size={tabBar.iconSize} strokeWidth={stroke(focused)} />
             ),
           }}
         />
 
         <Tabs.Screen
-          name="screens/profile"
+          name="videos"
           options={{
-            title: "",
-            tabBarIcon: ({ color, size, focused }) => (
+            title: "Vídeos",
+            tabBarAccessibilityLabel: "Vídeos",
+            tabBarIcon: ({ color, focused }) => (
+              <SquarePlay color={color} size={tabBar.iconSize} strokeWidth={stroke(focused)} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="conversations"
+          options={{
+            title: "Conversas",
+            tabBarAccessibilityLabel: "Conversas",
+            tabBarIcon: ({ color, focused }) => (
+              <MessagesSquare color={color} size={tabBar.iconSize} strokeWidth={stroke(focused)} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="profile"
+          options={{
+            title: "Perfil",
+            tabBarAccessibilityLabel: "Perfil",
+            tabBarIcon: ({ color, focused }) => (
               <TouchableOpacity
                 onLongPress={() => setShowSwitcher(true)}
                 delayLongPress={400}
                 activeOpacity={1}
               >
                 {!currentAccount.avatar ? (
-                  <User color={color} size={size} />
+                  <User color={color} size={tabBar.iconSize} strokeWidth={stroke(focused)} />
                 ) : (
                   <Image
                     source={{ uri: currentAccount.avatar }}
                     style={{
-                      width: size,
-                      height: size,
-                      borderRadius: size / 2,
+                      width: tabBar.iconSize,
+                      height: tabBar.iconSize,
+                      borderRadius: tabBar.iconSize / 2,
                       borderWidth: focused ? 2 : 0,
-                      borderColor: focused ? colors.accent : "transparent",
+                      borderColor: focused ? colors.text : "transparent",
                     }}
                   />
                 )}
@@ -146,28 +171,8 @@ export default function TabsLayout() {
             ),
           }}
         />
-
-        {/* TELAS OCULTAS */}
-        <Tabs.Screen name="screens/story-screen" options={{ href: null }} />
-        <Tabs.Screen name="screens/profile/metrics" options={{ href: null }} />
-        <Tabs.Screen
-          name="screens/profile/other-user-profile"
-          options={{ href: null }}
-        />
-        <Tabs.Screen
-          name="screens/create/create-post"
-          options={{ href: null }}
-        />
-        <Tabs.Screen name="screens/notifications" options={{ href: null }} />
-        <Tabs.Screen name="screens/configuration" options={{ href: null }} />
-        <Tabs.Screen name="screens/chat/chat-screen" options={{ href: null }} />
-        <Tabs.Screen
-          name="screens/chat/message-screen"
-          options={{ href: null }}
-        />
-        <Tabs.Screen name="screens/edit-profile" options={{ href: null }} />
-        <Tabs.Screen name="screens/stores/store-profile" options={{ href: null }} />
-        <Tabs.Screen name="screens/stores/add-store" options={{ href: null }} />
+        {/* As demais telas (storie, notificações, configurações, conversa,
+            editar perfil etc.) ficam em app/screens e abrem pelo Stack raiz. */}
       </Tabs>
 
       <AccountSwitcher

@@ -80,14 +80,14 @@ function FeedHeader({
           <Text style={styles.eyebrow}>{greeting()}</Text>
           <Text style={styles.greetingTitle}>O que rolou hoje</Text>
         </View>
-        <TouchableOpacity onPress={() => router.push("/screens/profile")} style={styles.headerAvatarWrap}>
+        <TouchableOpacity onPress={() => router.navigate("/(tabs)/profile")} style={styles.headerAvatarWrap}>
           <RingAvatar uri={userAvatar} size={38} ring="none" />
           <View style={styles.onlineDot} />
         </TouchableOpacity>
       </View>
 
       <View style={styles.headerActionsRow}>
-        <TouchableOpacity onPress={() => router.push("/screens/searchScreen")} style={styles.iconButton}>
+        <TouchableOpacity onPress={() => router.navigate("/(tabs)/search")} style={styles.iconButton}>
           <Search color={colors.text} size={20} strokeWidth={2.2} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => router.push("/screens/create/create-post")} style={styles.iconButton}>
