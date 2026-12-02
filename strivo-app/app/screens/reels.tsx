@@ -91,11 +91,18 @@ export default function VideosScreen() {
   );
   const current = list[activeIndex];
 
-  // A FlatList exige que esta função não mude depois de montada.
-  const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    const first = viewableItems[0];
-    if (first?.index != null) setActiveIndex(first.index);
-  }, []);
+  // A FlatList exige que a configuração de visibilidade nunca mude depois de
+  // montada. useState com inicializador garante a mesma referência sempre
+  // (useCallback não basta com o React Compiler ligado).
+  const [viewabilityPairs] = useState(() => [
+    {
+      viewabilityConfig: { itemVisiblePercentThreshold: 60 },
+      onViewableItemsChanged: ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+        const first = viewableItems[0];
+        if (first?.index != null) setActiveIndex(first.index);
+      },
+    },
+  ]);
 
   const toggleLike = useCallback((id: number) => {
     // Ainda não existe tabela de curtidas: a curtida vale só nesta sessão.
@@ -183,8 +190,7 @@ export default function VideosScreen() {
           pagingEnabled
           showsVerticalScrollIndicator={false}
           getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
-          onViewableItemsChanged={onViewable}
-          viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
+          viewabilityConfigCallbackPairs={viewabilityPairs}
           windowSize={3}
           initialNumToRender={2}
           maxToRenderPerBatch={2}
