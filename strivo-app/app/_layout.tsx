@@ -1,3 +1,5 @@
+// Estilos do NativeWind (classes className) para o app inteiro.
+import "../global.css";
 import { AuthProvider, useAuth } from "@/src/contexts/AuthContext";
 import { FeedbackProvider } from "@/src/contexts/FeedbackContext";
 import { colors } from "@/src/theme/strivo";
