@@ -1,4 +1,5 @@
 import { Avatar } from "@/src/components/strivo/Avatar";
+import { useSignedMedia } from "@/src/lib/media";
 import { loadRecentSearches, pushRecent, saveRecentSearches } from "@/src/lib/recentSearches";
 import { supabase } from "@/src/lib/supabase";
 import { colors, fonts, radii } from "@/src/theme/strivo";
@@ -51,10 +52,6 @@ const CATEGORIES: { name: string; colors: [string, string] }[] = [
 
 const TILE = 128;
 const GAP = 1;
-
-function mediaUrl(path: string) {
-  return supabase.storage.from("posts").getPublicUrl(path).data.publicUrl;
-}
 
 export default function SearchScreen() {
   const router = useRouter();
@@ -156,6 +153,7 @@ export default function SearchScreen() {
     router.push({ pathname: "/screens/profile/other-user-profile", params: { userId } });
 
   const shownResults = term.length >= 2 && searchesAccounts ? results : [];
+  const urls = useSignedMedia(explore.flatMap((p) => p.media.filter((m) => m.kind === "photo").map((m) => m.path)));
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -203,7 +201,7 @@ export default function SearchScreen() {
               </Text>
             </View>
           ) : (
-            <ExploreGrid posts={explore} onOpen={(p) => openProfile(p.author.id)} />
+            <ExploreGrid posts={explore} urls={urls} onOpen={(p) => openProfile(p.author.id)} />
           )}
         </ScrollView>
       ) : (
@@ -330,7 +328,15 @@ export default function SearchScreen() {
 }
 
 /** Grade "Explorar": um bloco grande (2×2) seguido de linhas de 3, com 1px entre as peças. */
-function ExploreGrid({ posts, onOpen }: { posts: FeedPost[]; onOpen: (p: FeedPost) => void }) {
+function ExploreGrid({
+  posts,
+  urls,
+  onOpen,
+}: {
+  posts: FeedPost[];
+  urls: Record<string, string>;
+  onOpen: (p: FeedPost) => void;
+}) {
   const [big, side1, side2, ...rest] = posts;
   const rows: FeedPost[][] = [];
   for (let i = 0; i < rest.length; i += 3) rows.push(rest.slice(i, i + 3));
@@ -338,17 +344,17 @@ function ExploreGrid({ posts, onOpen }: { posts: FeedPost[]; onOpen: (p: FeedPos
   return (
     <View style={{ gap: GAP }}>
       <View style={styles.gridRow}>
-        <Tile post={big} style={{ flex: 2, height: TILE * 2 + GAP }} onOpen={onOpen} />
+        <Tile post={big} urls={urls} style={{ flex: 2, height: TILE * 2 + GAP }} onOpen={onOpen} />
         <View style={{ flex: 1, gap: GAP }}>
-          {side1 ? <Tile post={side1} style={{ height: TILE }} onOpen={onOpen} /> : null}
-          {side2 ? <Tile post={side2} style={{ height: TILE }} onOpen={onOpen} /> : null}
+          {side1 ? <Tile post={side1} urls={urls} style={{ height: TILE }} onOpen={onOpen} /> : null}
+          {side2 ? <Tile post={side2} urls={urls} style={{ height: TILE }} onOpen={onOpen} /> : null}
         </View>
       </View>
       {rows.map((row, i) => (
         <View key={i} style={styles.gridRow}>
           {[0, 1, 2].map((k) =>
             row[k] ? (
-              <Tile key={row[k].id} post={row[k]} style={{ flex: 1, height: TILE }} onOpen={onOpen} />
+              <Tile key={row[k].id} post={row[k]} urls={urls} style={{ flex: 1, height: TILE }} onOpen={onOpen} />
             ) : (
               <View key={k} style={{ flex: 1 }} />
             ),
@@ -361,10 +367,12 @@ function ExploreGrid({ posts, onOpen }: { posts: FeedPost[]; onOpen: (p: FeedPos
 
 function Tile({
   post,
+  urls,
   style,
   onOpen,
 }: {
   post: FeedPost;
+  urls: Record<string, string>;
   style: object;
   onOpen: (p: FeedPost) => void;
 }) {
@@ -377,8 +385,8 @@ function Tile({
       accessibilityRole="button"
       accessibilityLabel={post.caption ?? `Publicação de ${post.author.name}`}
     >
-      {!isVideo ? (
-        <Image source={{ uri: mediaUrl(media.path) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      {!isVideo && urls[media.path] ? (
+        <Image source={{ uri: urls[media.path] }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : null}
       {isVideo ? (
         <View style={styles.tileIcon}>

@@ -1,9 +1,9 @@
-// Lives em andamento.
-//
-// Ainda não existe tabela de lives nem serviço de streaming no backend
-// (Fase 5 do plano). Por isso a busca devolve uma lista vazia, e as telas
-// mostram o estado "nenhuma live agora". Quando o backend existir, só esta
-// função precisa mudar.
+import { signMediaPaths } from "../lib/media";
+import { supabase } from "../lib/supabase";
+
+// Lives (supabase/002_social.sql, seção 11). O banco guarda os metadados da
+// transmissão; o vídeo ao vivo em si depende do serviço de streaming, que
+// ainda vai ser escolhido.
 
 export type LiveStream = {
   id: string;
@@ -17,7 +17,39 @@ export type LiveStream = {
 };
 
 export async function fetchLiveStreams(): Promise<LiveStream[]> {
-  return [];
+  const { data, error } = await supabase.rpc("get_live_streams");
+  if (error) {
+    console.log("Erro get_live_streams:", error.message);
+    return [];
+  }
+  const rows = (data ?? []) as any[];
+  const urls = await signMediaPaths(rows.map((r) => r.thumbnail_path).filter(Boolean));
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    streamer: r.streamer,
+    categoryId: r.category_id,
+    subcategory: r.subcategory ?? "",
+    tags: r.tags ?? [],
+    viewers: r.viewer_count,
+    thumbnailUrl: r.thumbnail_path ? urls[r.thumbnail_path] ?? null : null,
+  }));
+}
+
+export async function fetchFollowedCategories(): Promise<string[]> {
+  const { data, error } = await supabase.from("category_follows").select("category_id");
+  if (error) {
+    console.log("Erro category_follows:", error.message);
+    return [];
+  }
+  return (data ?? []).map((r) => r.category_id);
+}
+
+export async function setCategoryFollowed(userId: string, categoryId: string, follow: boolean) {
+  const { error } = follow
+    ? await supabase.from("category_follows").insert({ user_id: userId, category_id: categoryId })
+    : await supabase.from("category_follows").delete().eq("user_id", userId).eq("category_id", categoryId);
+  if (error && error.code !== "23505") throw error;
 }
 
 /** 12400 → "12,4 mil", como no protótipo. */

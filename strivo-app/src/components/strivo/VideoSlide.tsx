@@ -21,6 +21,7 @@ type Props = {
   active: boolean;
   liked: boolean;
   likeCount: number;
+  commentCount: number;
   following: boolean;
   isOwn: boolean;
   onLike: () => void;
@@ -41,6 +42,7 @@ export function VideoSlide({
   active,
   liked,
   likeCount,
+  commentCount,
   following,
   isOwn,
   onLike,
@@ -123,7 +125,7 @@ export function VideoSlide({
             strokeWidth={1.8}
           />
         </Action>
-        <Action label="Comentar" accessibilityLabel="Comentar" onPress={onComments}>
+        <Action label={commentCount > 0 ? formatCount(commentCount) : "Comentar"} accessibilityLabel="Comentar" onPress={onComments}>
           <MessageCircle size={30} color={colors.text} strokeWidth={1.8} />
         </Action>
         <Action label="Enviar" accessibilityLabel="Compartilhar" onPress={onShare}>

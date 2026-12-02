@@ -1,16 +1,18 @@
-import { Avatar } from "@/src/components/strivo/Avatar";
+import { CommentsSheet } from "@/src/components/strivo/CommentsSheet";
 import { VideoItem, VideoSlide } from "@/src/components/strivo/VideoSlide";
 import { BottomSheet } from "@/src/components/ui/BottomSheet";
 import { Button } from "@/src/components/ui/Button";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { useFeedback } from "@/src/contexts/FeedbackContext";
 import { followUser, unfollowUser } from "@/src/services/follow";
+import { fetchPostStats, PostStats, setLiked } from "@/src/services/posts";
+import { signMediaPaths } from "@/src/lib/media";
 import { supabase } from "@/src/lib/supabase";
 import { colors, displayFont, fonts, radii } from "@/src/theme/strivo";
 import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { useRouter } from "expo-router";
-import { EyeOff, Flag, Link2, Search, Send, Share2, Video } from "lucide-react-native";
+import { EyeOff, Flag, Link2, Search, Share2, Video } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -20,7 +22,6 @@ import {
   Share,
   StyleSheet,
   Text,
-  TextInput,
   View,
   ViewToken,
 } from "react-native";
@@ -39,10 +40,6 @@ interface FeedPost {
 type Tab = "forYou" | "following";
 type Sheet = null | "comments" | "share" | "more";
 
-function mediaUrl(path: string) {
-  return supabase.storage.from("posts").getPublicUrl(path).data.publicUrl;
-}
-
 export default function VideosScreen() {
   const router = useRouter();
   const { user } = useAuth();
@@ -51,12 +48,11 @@ export default function VideosScreen() {
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<number>>(new Set());
-  const [liked, setLiked] = useState<Set<number>>(new Set());
+  const [stats, setStats] = useState<Record<number, PostStats>>({});
   const [loading, setLoading] = useState(true);
   const [height, setHeight] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [draft, setDraft] = useState("");
 
   useEffect(() => {
     const load = async () => {
@@ -67,11 +63,16 @@ export default function VideosScreen() {
             ? supabase.from("follows").select("following_id").eq("follower_id", user.id)
             : Promise.resolve({ data: [] as { following_id: string }[] }),
         ]);
-        const items: VideoItem[] = ((feed ?? []) as FeedPost[]).flatMap((p) => {
+        const withVideo = ((feed ?? []) as FeedPost[]).flatMap((p) => {
           const video = p.media.find((m) => m.kind === "video");
-          return video ? [{ id: p.id, url: mediaUrl(video.path), caption: p.caption, author: p.author }] : [];
+          return video ? [{ post: p, path: video.path }] : [];
         });
+        const urls = await signMediaPaths(withVideo.map((v) => v.path));
+        const items: VideoItem[] = withVideo
+          .filter((v) => urls[v.path])
+          .map(({ post, path }) => ({ id: post.id, url: urls[path], caption: post.caption, author: post.author }));
         setVideos(items);
+        setStats(await fetchPostStats(items.map((v) => v.id)));
         setFollowingIds(new Set((follows.data ?? []).map((f) => f.following_id)));
       } catch (err) {
         console.log("Erro vídeos:", err);
@@ -97,14 +98,25 @@ export default function VideosScreen() {
     if (first?.index != null) setActiveIndex(first.index);
   }, []);
 
-  const toggleLike = useCallback((id: number) => {
-    // Ainda não existe tabela de curtidas: a curtida vale só nesta sessão.
-    setLiked((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // Curtida otimista: atualiza na hora e desfaz se o banco recusar.
+  async function toggleLike(id: number) {
+    if (!user) {
+      toast("Entre na sua conta para curtir");
+      return;
+    }
+    const before = stats[id] ?? { likeCount: 0, commentCount: 0, likedByMe: false };
+    const liked = !before.likedByMe;
+    setStats((s) => ({ ...s, [id]: { ...before, likedByMe: liked, likeCount: Math.max(0, before.likeCount + (liked ? 1 : -1)) } }));
+    try {
+      await setLiked(id, user.id, liked);
+    } catch {
+      setStats((s) => ({ ...s, [id]: before }));
+      toast("Não foi possível curtir. Tente de novo.");
+    }
+  }
+
+  const onCommentCount = useCallback((postId: number, count: number) => {
+    setStats((s) => ({ ...s, [postId]: { ...(s[postId] ?? { likeCount: 0, likedByMe: false }), commentCount: count } }));
   }, []);
 
   async function toggleFollow(authorId: string) {
@@ -193,8 +205,9 @@ export default function VideosScreen() {
               item={item}
               height={height}
               active={index === activeIndex && sheet === null}
-              liked={liked.has(item.id)}
-              likeCount={liked.has(item.id) ? 1 : 0}
+              liked={!!stats[item.id]?.likedByMe}
+              likeCount={stats[item.id]?.likeCount ?? 0}
+              commentCount={stats[item.id]?.commentCount ?? 0}
               following={followingIds.has(item.author.id)}
               isOwn={item.author.id === user?.id}
               onLike={() => toggleLike(item.id)}
@@ -225,31 +238,12 @@ export default function VideosScreen() {
         </Pressable>
       </SafeAreaView>
 
-      <BottomSheet visible={sheet === "comments"} onClose={() => setSheet(null)} title="Comentários" scrollable={false}>
-        <View style={styles.commentsEmpty}>
-          <Text style={styles.commentsEmptyTitle}>Ainda não há comentários</Text>
-          <Text style={styles.commentsEmptyText}>Seja a primeira pessoa a comentar.</Text>
-        </View>
-        <View style={styles.commentRow}>
-          <Avatar uri={user?.avatar} name={user?.username ?? user?.name} seed={user?.id} size={32} />
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Adicionar comentário..."
-            placeholderTextColor={colors.textMuted}
-            style={styles.commentInput}
-            accessibilityLabel="Comentário"
-          />
-          <Pressable
-            onPress={() => toast("Comentários ainda não estão disponíveis")}
-            style={styles.commentSend}
-            accessibilityRole="button"
-            accessibilityLabel="Enviar"
-          >
-            <Send size={20} color={draft.trim() ? colors.text : colors.textDim} strokeWidth={2} />
-          </Pressable>
-        </View>
-      </BottomSheet>
+      <CommentsSheet
+        postId={sheet === "comments" && current ? current.id : null}
+        postAuthorId={current?.author.id}
+        onClose={() => setSheet(null)}
+        onCountChange={onCommentCount}
+      />
 
       <BottomSheet visible={sheet === "share"} onClose={() => setSheet(null)} title="Compartilhar vídeo" scrollable={false}>
         <MenuRow icon={<Link2 size={20} color={colors.text} />} label="Copiar link" onPress={copyLink} />
@@ -344,30 +338,6 @@ const styles = StyleSheet.create({
   emptyTitle: { ...displayFont, color: colors.text, fontSize: 20, textAlign: "center" },
   emptyText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, lineHeight: 21, textAlign: "center" },
 
-  commentsEmpty: { alignItems: "center", paddingVertical: 40, gap: 6 },
-  commentsEmptyTitle: { color: colors.text, fontFamily: fonts.bodyBold, fontSize: 15 },
-  commentsEmptyText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13 },
-  commentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  commentInput: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.input,
-    paddingHorizontal: 16,
-    color: colors.text,
-    fontFamily: fonts.body,
-    fontSize: 14,
-    outlineWidth: 0,
-  },
-  commentSend: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
 
   menuRow: { height: 58, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16 },
   menuIcon: {

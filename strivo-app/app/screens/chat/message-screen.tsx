@@ -73,14 +73,22 @@ export default function MessagesScreen() {
       confirmLabel: "Excluir",
     });
     if (!ok) return;
-    deleteConversations(selected);
-    endSelection();
-    toast(n === 1 ? "Conversa excluída" : "Conversas excluídas");
+    try {
+      await deleteConversations(selected);
+      endSelection();
+      toast(n === 1 ? "Conversa excluída" : "Conversas excluídas");
+    } catch {
+      toast("Não foi possível excluir. Tente de novo.");
+    }
   }
 
-  function startWith(peer: Peer) {
+  async function startWith(peer: Peer) {
     setComposeOpen(false);
-    openThread(openConversationWith(peer));
+    try {
+      openThread(await openConversationWith(peer));
+    } catch {
+      toast("Não foi possível abrir a conversa");
+    }
   }
 
   return (

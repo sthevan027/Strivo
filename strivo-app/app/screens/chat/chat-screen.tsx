@@ -11,6 +11,7 @@ import {
   Message,
   reactToMessage,
   sendMessage,
+  setMuted,
   useConversation,
 } from "@/src/services/conversations";
 import { colors, fonts } from "@/src/theme/strivo";
@@ -37,6 +38,7 @@ import {
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -55,7 +57,7 @@ const REACTIONS = ["❤️", "😂", "😮", "😢", "👍"];
 export default function ChatScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const conversation = useConversation(id);
+  const { conversation, loading } = useConversation(id);
   const { confirm, toast } = useFeedback();
   const scroll = useRef<ScrollView>(null);
   const [draft, setDraft] = useState("");
@@ -71,26 +73,36 @@ export default function ChatScreen() {
     return () => clearTimeout(t);
   }, [count]);
 
-  if (!conversation) return <UnavailableState />;
+  if (!conversation) {
+    return loading ? (
+      <SafeAreaView style={[styles.container, { justifyContent: "center" }]}>
+        <ActivityIndicator color={colors.text} />
+      </SafeAreaView>
+    ) : (
+      <UnavailableState />
+    );
+  }
   const { peer, messages } = conversation;
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/conversations"));
 
-  function submit() {
+  async function submit() {
     const text = draft.trim();
     if (!text || !conversation) return;
-    if (editing) {
-      editMessage(conversation.id, editing.id, text);
-      setEditing(null);
-    } else {
-      sendMessage(
-        conversation.id,
-        text,
-        replyTo ? { who: replyTo.mine ? "você" : peer.name, text: replyTo.text } : undefined,
-      );
-      setReplyTo(null);
-    }
+    const wasEditing = editing;
+    const wasReply = replyTo;
     setDraft("");
+    setEditing(null);
+    setReplyTo(null);
+    try {
+      if (wasEditing) await editMessage(conversation.id, wasEditing.id, text);
+      else await sendMessage(conversation.id, text, wasReply?.id);
+    } catch {
+      setDraft(text);
+      setEditing(wasEditing);
+      setReplyTo(wasReply);
+      toast("Não foi possível enviar. Tente de novo.");
+    }
   }
 
   async function removeMessage(m: Message) {
@@ -101,8 +113,12 @@ export default function ChatScreen() {
       confirmLabel: "Apagar",
     });
     if (ok && conversation) {
-      deleteMessage(conversation.id, m.id);
-      toast("Mensagem apagada");
+      try {
+        await deleteMessage(conversation.id, m.id);
+        toast("Mensagem apagada");
+      } catch {
+        toast("Não foi possível apagar a mensagem");
+      }
     }
   }
 
@@ -114,9 +130,13 @@ export default function ChatScreen() {
       confirmLabel: "Excluir",
     });
     if (ok && conversation) {
-      deleteConversations([conversation.id]);
-      goBack();
-      toast("Conversa excluída");
+      try {
+        await deleteConversations([conversation.id]);
+        goBack();
+        toast("Conversa excluída");
+      } catch {
+        toast("Não foi possível excluir a conversa");
+      }
     }
   }
 
@@ -253,7 +273,9 @@ export default function ChatScreen() {
             <Pressable
               key={e}
               onPress={() => {
-                if (options) reactToMessage(conversation.id, options.id, e);
+                if (options) {
+                  reactToMessage(conversation.id, options.id, e).catch(() => toast("Não foi possível reagir"));
+                }
                 setOptions(null);
               }}
               style={[styles.reaction, options?.reaction === e && styles.reactionOn]}
@@ -315,7 +337,19 @@ export default function ChatScreen() {
             router.push({ pathname: "/screens/profile/other-user-profile", params: { userId: peer.id } });
           }}
         />
-        <MenuRow icon={<BellOff size={20} color={colors.text} />} label="Silenciar notificações" onPress={soon("Silenciar")} />
+        <MenuRow
+          icon={<BellOff size={20} color={colors.text} />}
+          label={conversation.muted ? "Ativar notificações" : "Silenciar notificações"}
+          onPress={async () => {
+            setMenuOpen(false);
+            try {
+              await setMuted(conversation.id, !conversation.muted);
+              toast(conversation.muted ? "Notificações ativadas" : "Conversa silenciada");
+            } catch {
+              toast("Não foi possível atualizar");
+            }
+          }}
+        />
         <MenuRow icon={<UserX size={20} color={colors.danger} />} label="Bloquear" danger onPress={soon("Bloquear")} />
         <MenuRow icon={<Flag size={20} color={colors.danger} />} label="Denunciar" danger onPress={soon("Denunciar")} />
         <MenuRow icon={<Trash2 size={20} color={colors.danger} />} label="Excluir conversa" danger onPress={removeConversation} />

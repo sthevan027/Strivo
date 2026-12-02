@@ -1,11 +1,12 @@
-// Conversas e mensagens.
+// Conversas e mensagens (supabase/002_social.sql, seção 10), com Realtime.
 //
-// Ainda não existem tabelas de conversas/mensagens no Supabase (próxima fase).
-// Até lá, este módulo guarda as conversas em memória: elas funcionam durante a
-// sessão e somem ao fechar o app. As telas usam só as funções daqui, então a
-// troca pelo backend real fica concentrada neste arquivo.
+// O módulo guarda um cache compartilhado (lista de conversas e mensagens de
+// cada conversa aberta). As telas leem pelos hooks; as funções de escrita
+// gravam no banco e atualizam o cache. Mensagens novas chegam pelo Realtime.
 
-import { useSyncExternalStore } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { useEffect, useSyncExternalStore } from "react";
+import { supabase } from "../lib/supabase";
 
 export type Peer = { id: string; name: string; avatar: string | null };
 
@@ -15,6 +16,7 @@ export type Message = {
   text: string;
   at: number;
   edited?: boolean;
+  replyToId?: string | null;
   replyTo?: { who: string; text: string };
   reaction?: string;
 };
@@ -23,15 +25,25 @@ export type Conversation = {
   id: string;
   peer: Peer;
   unread: boolean;
-  messages: Message[];
+  muted: boolean;
+  lastBody: string | null;
+  lastMine: boolean;
+  hasMessages: boolean;
   updatedAt: number;
+  /** Só preenchido para conversas abertas (useConversation). */
+  messages: Message[];
 };
 
-let conversations: Conversation[] = [];
-const listeners = new Set<() => void>();
+type State = { list: Conversation[]; loaded: boolean; messages: Record<string, Message[]> };
 
-function emit(next: Conversation[]) {
-  conversations = next;
+let state: State = { list: [], loaded: false, messages: {} };
+const listeners = new Set<() => void>();
+let channel: RealtimeChannel | null = null;
+let channelUsers = 0;
+let reloadTimer: ReturnType<typeof setTimeout> | null = null;
+
+function setState(patch: Partial<State>) {
+  state = { ...state, ...patch };
   listeners.forEach((l) => l());
 }
 
@@ -40,82 +52,256 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-const getSnapshot = () => conversations;
+const getSnapshot = () => state;
+
+async function myId() {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.id ?? null;
+}
+
+// ---- Leitura ---------------------------------------------------------------
+
+export async function loadConversations() {
+  const { data, error } = await supabase.rpc("get_conversations");
+  if (error) {
+    console.log("Erro get_conversations:", error.message);
+    setState({ loaded: true });
+    return;
+  }
+  const me = await myId();
+  const list: Conversation[] = (data ?? []).map((r: any) => ({
+    id: r.id,
+    peer: r.peer,
+    unread: !!r.unread,
+    muted: !!r.muted,
+    lastBody: r.last_body,
+    lastMine: r.last_sender_id === me,
+    hasMessages: !!r.has_messages,
+    updatedAt: new Date(r.last_message_at).getTime(),
+    messages: state.messages[r.id] ?? [],
+  }));
+  setState({ list, loaded: true });
+}
+
+async function loadMessages(conversationId: string) {
+  const [{ data: rows, error }, me] = await Promise.all([
+    supabase
+      .from("messages")
+      .select("id, sender_id, body, reply_to, created_at, edited_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true })
+      .limit(500),
+    myId(),
+  ]);
+  if (error) {
+    console.log("Erro mensagens:", error.message);
+    return;
+  }
+  const ids = (rows ?? []).map((m) => m.id);
+  const { data: reactions } = ids.length
+    ? await supabase.from("message_reactions").select("message_id, user_id, emoji").in("message_id", ids)
+    : { data: [] as { message_id: string; user_id: string; emoji: string }[] };
+
+  const peerName = state.list.find((c) => c.id === conversationId)?.peer.name ?? "";
+  const byId = new Map((rows ?? []).map((m) => [m.id, m]));
+  const messages: Message[] = (rows ?? []).map((m) => {
+    const replied = m.reply_to ? byId.get(m.reply_to) : undefined;
+    const mineReaction = reactions?.find((r) => r.message_id === m.id && r.user_id === me);
+    const anyReaction = reactions?.find((r) => r.message_id === m.id);
+    return {
+      id: m.id,
+      mine: m.sender_id === me,
+      text: m.body,
+      at: new Date(m.created_at).getTime(),
+      edited: !!m.edited_at,
+      replyToId: m.reply_to,
+      replyTo: replied
+        ? { who: replied.sender_id === me ? "você" : peerName, text: replied.body }
+        : undefined,
+      reaction: (mineReaction ?? anyReaction)?.emoji,
+    };
+  });
+  setState({ messages: { ...state.messages, [conversationId]: messages } });
+}
+
+// Uma assinatura Realtime compartilhada entre as telas abertas.
+function ensureChannel() {
+  channelUsers += 1;
+  if (channel) return;
+  channel = supabase
+    .channel("strivo-messages")
+    .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, (payload) => {
+      const row = (payload.new ?? payload.old) as { conversation_id?: string } | undefined;
+      scheduleRefresh(row?.conversation_id);
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => {
+      Object.keys(state.messages).forEach((id) => loadMessages(id));
+    })
+    .subscribe();
+}
+
+function releaseChannel() {
+  channelUsers -= 1;
+  if (channelUsers <= 0 && channel) {
+    supabase.removeChannel(channel);
+    channel = null;
+    channelUsers = 0;
+  }
+}
+
+function scheduleRefresh(conversationId?: string) {
+  if (conversationId && state.messages[conversationId]) loadMessages(conversationId);
+  if (reloadTimer) clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => loadConversations(), 300);
+}
 
 /** Lista de conversas, da mais recente para a mais antiga. */
 export function useConversations() {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  useEffect(() => {
+    loadConversations();
+    ensureChannel();
+    return releaseChannel;
+  }, []);
+  return snap.list.map((c) => ({ ...c, messages: snap.messages[c.id] ?? [] }));
 }
 
+/** Uma conversa com as mensagens. `undefined` enquanto carrega ou se não existir. */
 export function useConversation(id: string | undefined) {
-  const list = useConversations();
-  return list.find((c) => c.id === id);
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  useEffect(() => {
+    if (!id) return;
+    const run = async () => {
+      if (!state.list.some((c) => c.id === id)) await loadConversations();
+      await loadMessages(id);
+      markRead([id]);
+    };
+    run();
+    ensureChannel();
+    return releaseChannel;
+  }, [id]);
+
+  const conv = snap.list.find((c) => c.id === id);
+  return {
+    conversation: conv ? { ...conv, messages: snap.messages[conv.id] ?? [] } : undefined,
+    loading: !snap.loaded || (!!conv && !snap.messages[conv.id]),
+  };
 }
 
-function uid() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+// ---- Escrita ---------------------------------------------------------------
+
+/** Abre a conversa com alguém, criando uma nova se ainda não existir. */
+export async function openConversationWith(peer: Peer): Promise<string> {
+  const { data, error } = await supabase.rpc("get_or_create_dm", { p_other: peer.id });
+  if (error) throw error;
+  const id = data as string;
+  if (!state.list.some((c) => c.id === id)) {
+    const conv: Conversation = {
+      id,
+      peer,
+      unread: false,
+      muted: false,
+      lastBody: null,
+      lastMine: false,
+      hasMessages: false,
+      updatedAt: Date.now(),
+      messages: [],
+    };
+    setState({ list: [conv, ...state.list] });
+  }
+  return id;
 }
 
-function update(id: string, fn: (c: Conversation) => Conversation) {
-  emit(
-    conversations
-      .map((c) => (c.id === id ? fn(c) : c))
-      .sort((a, b) => b.updatedAt - a.updatedAt),
+export async function sendMessage(conversationId: string, text: string, replyToId?: string | null) {
+  const me = await myId();
+  if (!me) throw new Error("not authenticated");
+  const { error } = await supabase
+    .from("messages")
+    .insert({ conversation_id: conversationId, sender_id: me, body: text.trim(), reply_to: replyToId ?? null });
+  if (error) throw error;
+  await loadMessages(conversationId);
+  scheduleRefresh();
+}
+
+export async function editMessage(conversationId: string, messageId: string, text: string) {
+  const { error } = await supabase
+    .from("messages")
+    .update({ body: text.trim(), edited_at: new Date().toISOString() })
+    .eq("id", messageId);
+  if (error) throw error;
+  await loadMessages(conversationId);
+}
+
+export async function deleteMessage(conversationId: string, messageId: string) {
+  const { error } = await supabase.from("messages").delete().eq("id", messageId);
+  if (error) throw error;
+  await loadMessages(conversationId);
+  scheduleRefresh();
+}
+
+/** Reagir com o mesmo emoji de novo remove a reação. */
+export async function reactToMessage(conversationId: string, messageId: string, emoji: string) {
+  const me = await myId();
+  if (!me) throw new Error("not authenticated");
+  const current = state.messages[conversationId]?.find((m) => m.id === messageId);
+  const { error } =
+    current?.reaction === emoji
+      ? await supabase.from("message_reactions").delete().eq("message_id", messageId).eq("user_id", me)
+      : await supabase
+          .from("message_reactions")
+          .upsert({ message_id: messageId, user_id: me, emoji }, { onConflict: "message_id,user_id" });
+  if (error) throw error;
+  await loadMessages(conversationId);
+}
+
+async function updateMembership(ids: string[], patch: Record<string, unknown>) {
+  const me = await myId();
+  if (!me || ids.length === 0) return;
+  const { error } = await supabase
+    .from("conversation_members")
+    .update(patch)
+    .eq("user_id", me)
+    .in("conversation_id", ids);
+  if (error) throw error;
+}
+
+export async function markRead(ids: string[]) {
+  setState({ list: state.list.map((c) => (ids.includes(c.id) ? { ...c, unread: false } : c)) });
+  await updateMembership(ids, { last_read_at: new Date().toISOString() }).catch((e) =>
+    console.log("Erro marcar como lida:", e.message),
   );
 }
 
-/** Abre a conversa com alguém, criando uma nova se ainda não existir. */
-export function openConversationWith(peer: Peer): string {
-  const existing = conversations.find((c) => c.peer.id === peer.id);
-  if (existing) return existing.id;
-  const conv: Conversation = { id: uid(), peer, unread: false, messages: [], updatedAt: Date.now() };
-  emit([conv, ...conversations]);
-  return conv.id;
+export async function markAllRead() {
+  await markRead(state.list.map((c) => c.id));
 }
 
-export function sendMessage(id: string, text: string, replyTo?: Message["replyTo"]) {
-  const msg: Message = { id: uid(), mine: true, text, at: Date.now(), replyTo };
-  update(id, (c) => ({ ...c, messages: [...c.messages, msg], updatedAt: msg.at }));
+/** "Excluir conversa": esconde só para mim até chegar uma mensagem nova. */
+export async function deleteConversations(ids: string[]) {
+  const before = state.list;
+  setState({ list: state.list.filter((c) => !ids.includes(c.id)) });
+  try {
+    await updateMembership(ids, { hidden_at: new Date().toISOString() });
+  } catch (e) {
+    setState({ list: before });
+    throw e;
+  }
 }
 
-export function editMessage(id: string, messageId: string, text: string) {
-  update(id, (c) => ({
-    ...c,
-    messages: c.messages.map((m) => (m.id === messageId ? { ...m, text, edited: true } : m)),
-  }));
+export async function setMuted(conversationId: string, muted: boolean) {
+  await updateMembership([conversationId], { muted });
+  await loadConversations();
 }
 
-export function deleteMessage(id: string, messageId: string) {
-  update(id, (c) => ({ ...c, messages: c.messages.filter((m) => m.id !== messageId) }));
-}
-
-export function reactToMessage(id: string, messageId: string, emoji: string) {
-  update(id, (c) => ({
-    ...c,
-    messages: c.messages.map((m) =>
-      m.id === messageId ? { ...m, reaction: m.reaction === emoji ? undefined : emoji } : m,
-    ),
-  }));
-}
-
-export function markRead(ids: string[]) {
-  emit(conversations.map((c) => (ids.includes(c.id) ? { ...c, unread: false } : c)));
-}
-
-export function markAllRead() {
-  emit(conversations.map((c) => ({ ...c, unread: false })));
-}
-
-export function deleteConversations(ids: string[]) {
-  emit(conversations.filter((c) => !ids.includes(c.id)));
-}
+// ---- Formatação ------------------------------------------------------------
 
 /** "17:42" hoje, "Ontem" ou "02/12". */
 export function formatWhen(ts: number) {
   const d = new Date(ts);
   const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  if (sameDay) return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  }
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
   if (d.toDateString() === yesterday.toDateString()) return "Ontem";
@@ -123,7 +309,6 @@ export function formatWhen(ts: number) {
 }
 
 export function lastPreview(c: Conversation) {
-  const last = c.messages[c.messages.length - 1];
-  if (!last) return "Diga oi 👋";
-  return last.mine ? `Você: ${last.text}` : last.text;
+  if (!c.hasMessages || !c.lastBody) return "Diga oi 👋";
+  return c.lastMine ? `Você: ${c.lastBody}` : c.lastBody;
 }

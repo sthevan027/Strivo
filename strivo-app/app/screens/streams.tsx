@@ -1,8 +1,14 @@
 import { LiveCard } from "@/src/components/strivo/LiveCard";
 import { LIVE_CATEGORIES, LiveCategory } from "@/src/constants/liveCategories";
+import { useAuth } from "@/src/contexts/AuthContext";
 import { useFeedback } from "@/src/contexts/FeedbackContext";
-import { fetchLiveStreams, formatViewers, LiveStream } from "@/src/services/lives";
-import { storage } from "@/src/lib/storage";
+import {
+  fetchFollowedCategories,
+  fetchLiveStreams,
+  formatViewers,
+  LiveStream,
+  setCategoryFollowed,
+} from "@/src/services/lives";
 import { colors, displayFont, fonts } from "@/src/theme/strivo";
 import { LinearGradient } from "expo-linear-gradient";
 import { ChevronLeft, ChevronRight, Radio } from "lucide-react-native";
@@ -24,11 +30,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 type View_ = { kind: "home" } | { kind: "all" } | { kind: "category"; id: string };
 
-// Seguir categoria fica salvo no aparelho até existir isso no backend.
-const FOLLOWED_KEY = "strivo.followedCategories";
-
 export default function Streams() {
   const { toast } = useFeedback();
+  const { user } = useAuth();
   const [view, setView] = useState<View_>({ kind: "home" });
   const [lives, setLives] = useState<LiveStream[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,10 +41,9 @@ export default function Streams() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [list, saved] = await Promise.all([fetchLiveStreams(), storage.getItem(FOLLOWED_KEY)]);
+        const [list, followedIds] = await Promise.all([fetchLiveStreams(), fetchFollowedCategories()]);
         setLives(list);
-        const parsed = saved ? JSON.parse(saved) : [];
-        setFollowed(Array.isArray(parsed) ? parsed : []);
+        setFollowed(followedIds);
       } catch (err) {
         console.log("Erro lives:", err);
       } finally {
@@ -78,12 +81,21 @@ export default function Streams() {
 
   const trending = useMemo(() => [...lives].sort((a, b) => b.viewers - a.viewers).slice(0, 8), [lives]);
 
-  function toggleFollow(category: LiveCategory) {
+  async function toggleFollow(category: LiveCategory) {
+    if (!user) {
+      toast("Entre na sua conta para seguir categorias");
+      return;
+    }
     const isFollowing = followed.includes(category.id);
-    const next = isFollowing ? followed.filter((id) => id !== category.id) : [...followed, category.id];
-    setFollowed(next);
-    storage.setItem(FOLLOWED_KEY, JSON.stringify(next)).catch(() => {});
-    toast(isFollowing ? `Você deixou de seguir ${category.name}` : `Você segue ${category.name}`);
+    const before = followed;
+    setFollowed(isFollowing ? followed.filter((id) => id !== category.id) : [...followed, category.id]);
+    try {
+      await setCategoryFollowed(user.id, category.id, !isFollowing);
+      toast(isFollowing ? `Você deixou de seguir ${category.name}` : `Você segue ${category.name}`);
+    } catch {
+      setFollowed(before);
+      toast("Não foi possível atualizar. Tente de novo.");
+    }
   }
 
   const title = view.kind === "home" ? "Lives" : view.kind === "all" ? "Principais categorias" : "Categoria";

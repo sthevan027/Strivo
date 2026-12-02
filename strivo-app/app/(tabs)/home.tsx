@@ -1,6 +1,7 @@
 import { ContentCard } from "@/src/components/strivo/ContentCard";
 import { StoryBubble } from "@/src/components/strivo/StoryBubble";
 import { Button } from "@/src/components/ui/Button";
+import { useSignedMedia } from "@/src/lib/media";
 import { supabase } from "@/src/lib/supabase";
 import { colors, displayFont, fonts } from "@/src/theme/strivo";
 import { useRouter } from "expo-router";
@@ -37,21 +38,19 @@ interface FeedPost {
   media: MediaItem[];
 }
 
-interface RankedUser {
-  id: string;
+// Linha da barra de stories (RPC get_story_bar, supabase/002_social.sql).
+interface StoryAuthor {
+  author_id: string;
   name: string;
-  username: string | null;
   avatar: string | null;
+  has_unseen: boolean;
+  is_me: boolean;
 }
 
 const LIMIT = 20;
 // Alturas das miniaturas, alternadas como no protótipo para formar a grade.
 const TALL = 236;
 const SHORT = 180;
-
-function mediaUrl(media: MediaItem) {
-  return supabase.storage.from("posts").getPublicUrl(media.path).data.publicUrl;
-}
 
 /** Divide os posts em duas colunas, alternando cartões altos e baixos. */
 function toColumns(posts: FeedPost[]) {
@@ -68,7 +67,7 @@ function toColumns(posts: FeedPost[]) {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const [stories, setStories] = useState<RankedUser[]>([]);
+  const [stories, setStories] = useState<StoryAuthor[]>([]);
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -76,11 +75,11 @@ export default function HomeScreen() {
   const [hasMore, setHasMore] = useState(true);
   const cursor = useRef<{ created_at: string; id: number } | null>(null);
 
-  // Ainda não existe tabela de stories nem de lives: por enquanto a barra mostra
-  // os perfis do ranking, como a versão anterior do Início fazia.
+  // Stories ativos de quem eu sigo; os não vistos vêm primeiro.
   const loadStories = useCallback(async () => {
-    const { data } = await supabase.rpc("get_ranking", { p_limit: 10 });
-    setStories((data ?? []) as RankedUser[]);
+    const { data, error } = await supabase.rpc("get_story_bar");
+    if (error) console.log("Erro stories:", error.message);
+    setStories(((data ?? []) as StoryAuthor[]).filter((s) => !s.is_me));
   }, []);
 
   const loadFeed = useCallback(async (reset: boolean) => {
@@ -135,6 +134,7 @@ export default function HomeScreen() {
     router.push({ pathname: "/screens/profile/other-user-profile", params: { userId } });
 
   const columns = toColumns(posts);
+  const urls = useSignedMedia(posts.flatMap((p) => p.media.filter((m) => m.kind === "photo").map((m) => m.path)));
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -181,12 +181,12 @@ export default function HomeScreen() {
           <StoryBubble own label="Seu storie" onPress={() => router.push("/screens/story-screen")} />
           {stories.map((s) => (
             <StoryBubble
-              key={s.id}
-              label={s.username ?? s.name}
+              key={s.author_id}
+              label={s.name}
               uri={s.avatar}
-              seed={s.id}
-              state="new"
-              onPress={() => openProfile(s.id)}
+              seed={s.author_id}
+              state={s.has_unseen ? "new" : "seen"}
+              onPress={() => openProfile(s.author_id)}
             />
           ))}
         </ScrollView>
@@ -219,7 +219,7 @@ export default function HomeScreen() {
                       title={post.caption}
                       author={post.author}
                       height={height}
-                      imageUrl={media && !isVideo ? mediaUrl(media) : null}
+                      imageUrl={media && !isVideo ? urls[media.path] ?? null : null}
                       isVideo={isVideo}
                       onAuthorPress={() => openProfile(post.author.id)}
                     />

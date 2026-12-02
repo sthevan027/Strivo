@@ -1,9 +1,12 @@
 import { Avatar } from "@/src/components/strivo/Avatar";
+import { CommentsSheet } from "@/src/components/strivo/CommentsSheet";
 import { BottomSheet } from "@/src/components/ui/BottomSheet";
 import { MenuRow } from "@/src/components/ui/MenuRow";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { useFeedback } from "@/src/contexts/FeedbackContext";
+import { useSignedMedia } from "@/src/lib/media";
 import { supabase } from "@/src/lib/supabase";
+import { fetchPostStats, PostStats, setLiked as saveLike } from "@/src/services/posts";
 import { colors, fonts, radii } from "@/src/theme/strivo";
 import * as Clipboard from "expo-clipboard";
 import { LinearGradient } from "expo-linear-gradient";
@@ -39,10 +42,6 @@ interface ProfilePost {
   caption: string | null;
   createdAt: string;
   media: { path: string; kind: "photo" | "video" } | null;
-}
-
-function mediaUrl(path: string) {
-  return supabase.storage.from("posts").getPublicUrl(path).data.publicUrl;
 }
 
 function formatCount(n: number) {
@@ -99,6 +98,7 @@ export default function ProfileScreen() {
     load();
   }, [user]);
 
+  const urls = useSignedMedia(posts.flatMap((p) => (p.media?.kind === "photo" ? [p.media.path] : [])));
   const username = user?.username ?? "usuario";
   const displayName = user?.name ?? username;
   const profileUrl = `https://strivo.app/${username}`;
@@ -233,7 +233,9 @@ export default function ProfileScreen() {
                 accessibilityLabel={p.caption ?? "Abrir publicação"}
               >
                 {p.media?.kind === "photo" ? (
-                  <Image source={{ uri: mediaUrl(p.media.path) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  urls[p.media.path] ? (
+                    <Image source={{ uri: urls[p.media.path] }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  ) : null
                 ) : p.media?.kind === "video" ? (
                   <View style={styles.tileVideo}>
                     <Play size={22} color={colors.text} fill={colors.text} />
@@ -290,6 +292,7 @@ export default function ProfileScreen() {
 
       <PostViewer
         posts={tiles}
+        urls={urls}
         start={viewerStart}
         title={tab === "videos" ? "Vídeos" : "Publicações"}
         username={username}
@@ -300,7 +303,6 @@ export default function ProfileScreen() {
           await Clipboard.setStringAsync(profileUrl);
           toast("Link copiado");
         }}
-        onComments={() => toast("Comentários ainda não estão disponíveis")}
       />
     </SafeAreaView>
   );
@@ -342,6 +344,7 @@ function TabIcon({
 /** Lista das publicações a partir da que foi tocada (protótipo: visualização "Publicações"). */
 function PostViewer({
   posts,
+  urls,
   start,
   title,
   username,
@@ -349,9 +352,9 @@ function PostViewer({
   userId,
   onClose,
   onShare,
-  onComments,
 }: {
   posts: ProfilePost[];
+  urls: Record<string, string>;
   start: number | null;
   title: string;
   username: string;
@@ -359,12 +362,36 @@ function PostViewer({
   userId?: string;
   onClose: () => void;
   onShare: () => void;
-  onComments: () => void;
 }) {
-  // Curtir e salvar valem só nesta sessão: ainda não existem essas tabelas.
-  const [liked, setLiked] = useState<Set<number>>(new Set());
+  // Salvar ainda não tem tabela: vale só nesta sessão. Curtidas e comentários são reais.
   const [saved, setSaved] = useState<Set<number>>(new Set());
+  const [stats, setStats] = useState<Record<number, PostStats>>({});
+  const [commentsFor, setCommentsFor] = useState<number | null>(null);
   const ordered = start === null ? [] : [...posts.slice(start), ...posts.slice(0, start)];
+  const open = start !== null;
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    fetchPostStats(posts.map((p) => p.id)).then((s) => {
+      if (alive) setStats(s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open, posts]);
+
+  async function toggleLike(id: number) {
+    if (!userId) return;
+    const before = stats[id] ?? { likeCount: 0, commentCount: 0, likedByMe: false };
+    const liked = !before.likedByMe;
+    setStats((s) => ({ ...s, [id]: { ...before, likedByMe: liked, likeCount: Math.max(0, before.likeCount + (liked ? 1 : -1)) } }));
+    try {
+      await saveLike(id, userId, liked);
+    } catch {
+      setStats((s) => ({ ...s, [id]: before }));
+    }
+  }
 
   const toggle = (set: Set<number>, id: number) => {
     const next = new Set(set);
@@ -397,7 +424,9 @@ function PostViewer({
               </View>
               <View style={[styles.articleMedia, { aspectRatio: p.media?.kind === "video" ? 0.9 : 1 }]}>
                 {p.media?.kind === "photo" ? (
-                  <Image source={{ uri: mediaUrl(p.media.path) }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  urls[p.media.path] ? (
+                    <Image source={{ uri: urls[p.media.path] }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                  ) : null
                 ) : p.media?.kind === "video" ? (
                   <Play size={36} color={colors.text} fill={colors.text} />
                 ) : (
@@ -405,15 +434,15 @@ function PostViewer({
                 )}
               </View>
               <View style={styles.articleActions}>
-                <Pressable onPress={() => setLiked((s) => toggle(s, p.id))} accessibilityRole="button" accessibilityLabel="Curtir">
+                <Pressable onPress={() => toggleLike(p.id)} accessibilityRole="button" accessibilityLabel="Curtir">
                   <Heart
                     size={26}
-                    color={liked.has(p.id) ? colors.live : colors.text}
-                    fill={liked.has(p.id) ? colors.live : "transparent"}
+                    color={stats[p.id]?.likedByMe ? colors.live : colors.text}
+                    fill={stats[p.id]?.likedByMe ? colors.live : "transparent"}
                     strokeWidth={1.8}
                   />
                 </Pressable>
-                <Pressable onPress={onComments} accessibilityRole="button" accessibilityLabel="Comentar">
+                <Pressable onPress={() => setCommentsFor(p.id)} accessibilityRole="button" accessibilityLabel="Comentar">
                   <MessageCircle size={26} color={colors.text} strokeWidth={1.8} />
                 </Pressable>
                 <Pressable onPress={onShare} accessibilityRole="button" accessibilityLabel="Compartilhar">
@@ -429,16 +458,36 @@ function PostViewer({
                   />
                 </Pressable>
               </View>
+              {stats[p.id]?.likeCount ? (
+                <Text style={styles.articleLikes}>
+                  {stats[p.id].likeCount === 1 ? "1 curtida" : `${stats[p.id].likeCount.toLocaleString("pt-BR")} curtidas`}
+                </Text>
+              ) : null}
               {p.caption && p.media ? (
                 <Text style={styles.articleCaption}>
                   <Text style={{ fontFamily: fonts.bodyBold }}>{username} </Text>
                   {p.caption}
                 </Text>
               ) : null}
-              <Text style={styles.articleWhen}>{timeAgo(p.createdAt)}</Text>
+              <Pressable onPress={() => setCommentsFor(p.id)} accessibilityRole="button">
+                <Text style={styles.articleWhen}>
+                  {stats[p.id]?.commentCount
+                    ? `${stats[p.id].commentCount} ${stats[p.id].commentCount === 1 ? "comentário" : "comentários"} · `
+                    : ""}
+                  {timeAgo(p.createdAt)}
+                </Text>
+              </Pressable>
             </View>
           ))}
         </ScrollView>
+        <CommentsSheet
+          postId={commentsFor}
+          postAuthorId={userId}
+          onClose={() => setCommentsFor(null)}
+          onCountChange={(id, count) =>
+            setStats((s) => ({ ...s, [id]: { ...(s[id] ?? { likeCount: 0, likedByMe: false }), commentCount: count } }))
+          }
+        />
       </SafeAreaView>
     </Modal>
   );
@@ -558,6 +607,7 @@ const styles = StyleSheet.create({
   articleMedia: { width: "100%", backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   articleTextOnly: { color: colors.text, fontFamily: fonts.bodySemibold, fontSize: 18, lineHeight: 26, padding: 24 },
   articleActions: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 14, paddingTop: 10 },
+  articleLikes: { color: colors.text, fontFamily: fonts.bodyBold, fontSize: 14, paddingHorizontal: 14, paddingTop: 8 },
   articleCaption: { color: colors.text, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, paddingHorizontal: 14, paddingTop: 8 },
   articleWhen: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, paddingHorizontal: 14, paddingTop: 6 },
 });
