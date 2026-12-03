@@ -27,8 +27,8 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // Estilo para campos de texto (especialmente para web)
 const textInputStyle = Platform.OS === 'web' ? { 
-  caretColor: '#39FF14',
-  outlineColor: '#39FF14',
+  caretColor: '#F5F5F5',
+  outlineColor: '#F5F5F5',
 } : {};
 
 interface ProfileForm {
@@ -299,14 +299,14 @@ export default function EditProfileScreen() {
       <View className="flex-row items-center px-4 py-3">
         <TouchableOpacity
           onPress={() => router.push('/screens/profile')}
-          className="w-10 h-10 bg-[#39FF14]/20 rounded-full items-center justify-center mr-4 border border-[#39FF14]/30"
+          className="w-10 h-10 bg-[#F5F5F5]/20 rounded-full items-center justify-center mr-4 border border-[#F5F5F5]/30"
         >
-          <ArrowLeft size={20} color="#39FF14" />
+          <ArrowLeft size={20} color="#F5F5F5" />
         </TouchableOpacity>
         <View className="flex-1">
           <Text className="text-white text-xl font-bold">Editar Perfil</Text>
           <Animated.View
-            className="h-0.5 bg-[#39FF14] mt-1"
+            className="h-0.5 bg-[#F5F5F5] mt-1"
             style={{
               transform: [{ scaleX: lineScale }],
             }}
@@ -323,7 +323,7 @@ export default function EditProfileScreen() {
           <View className="items-center">
             <View className="relative mb-4">
               <LinearGradient
-                colors={['#39FF14', '#2fd60f']}
+                colors={['#F5F5F5', '#C8CED4']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={{
@@ -343,13 +343,13 @@ export default function EditProfileScreen() {
               </LinearGradient>
               <TouchableOpacity
                 onPress={pickImage}
-                className="absolute bottom-0 right-0 w-10 h-10 bg-[#39FF14] rounded-full items-center justify-center border-2 border-black"
+                className="absolute bottom-0 right-0 w-10 h-10 bg-[#F5F5F5] rounded-full items-center justify-center border-2 border-black"
               >
                 <Camera size={20} color="#000" />
               </TouchableOpacity>
             </View>
             <TouchableOpacity onPress={pickImage}>
-              <Text className="text-[#39FF14] text-sm font-medium">Alterar foto de perfil</Text>
+              <Text className="text-[#F5F5F5] text-sm font-medium">Alterar foto de perfil</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -371,8 +371,8 @@ export default function EditProfileScreen() {
                 className="bg-[#0B100D] border border-[#262626] rounded-xl pl-8 pr-4 py-3 text-white"
                 placeholderTextColor="#666"
                 placeholder="seu_usuario"
-              selectionColor="#39FF14"
-              cursorColor="#39FF14"
+              selectionColor="#F5F5F5"
+              cursorColor="#F5F5F5"
               style={textInputStyle}
               />
             </View>
@@ -388,8 +388,8 @@ export default function EditProfileScreen() {
               className="bg-[#0B100D] border border-[#262626] rounded-xl px-4 py-3 text-white"
               placeholderTextColor="#666"
               placeholder="Seu nome completo"
-              selectionColor="#39FF14"
-              cursorColor="#39FF14"
+              selectionColor="#F5F5F5"
+              cursorColor="#F5F5F5"
               style={textInputStyle}
             />
           </View>
@@ -405,8 +405,8 @@ export default function EditProfileScreen() {
               placeholder="Conte um pouco sobre você..."
               multiline
               textAlignVertical="top"
-              selectionColor="#39FF14"
-              cursorColor="#39FF14"
+              selectionColor="#F5F5F5"
+              cursorColor="#F5F5F5"
               style={textInputStyle}
             />
             <View className="flex-row justify-between mt-1">
@@ -428,8 +428,8 @@ export default function EditProfileScreen() {
               placeholder="seu@email.com"
               keyboardType="email-address"
               autoCapitalize="none"
-              selectionColor="#39FF14"
-              cursorColor="#39FF14"
+              selectionColor="#F5F5F5"
+              cursorColor="#F5F5F5"
               style={textInputStyle}
             />
             <Text className="text-zinc-500 text-xs mt-1">Usado para notificações e recuperação de conta</Text>
@@ -460,8 +460,8 @@ export default function EditProfileScreen() {
                 placeholder="https://youtube.com/@seu_canal"
                 keyboardType="url"
                 autoCapitalize="none"
-                selectionColor="#39FF14"
-                cursorColor="#39FF14"
+                selectionColor="#F5F5F5"
+                cursorColor="#F5F5F5"
                 style={textInputStyle}
               />
             </View>
@@ -487,8 +487,8 @@ export default function EditProfileScreen() {
                 placeholder="https://twitch.tv/seu_canal"
                 keyboardType="url"
                 autoCapitalize="none"
-                selectionColor="#39FF14"
-                cursorColor="#39FF14"
+                selectionColor="#F5F5F5"
+                cursorColor="#F5F5F5"
                 style={textInputStyle}
               />
             </View>
@@ -521,8 +521,8 @@ export default function EditProfileScreen() {
                 placeholder="https://instagram.com/seu_perfil"
                 keyboardType="url"
                 autoCapitalize="none"
-                selectionColor="#39FF14"
-                cursorColor="#39FF14"
+                selectionColor="#F5F5F5"
+                cursorColor="#F5F5F5"
                 style={textInputStyle}
               />
             </View>
@@ -548,8 +548,8 @@ export default function EditProfileScreen() {
                 placeholder="https://x.com/seu_perfil"
                 keyboardType="url"
                 autoCapitalize="none"
-                selectionColor="#39FF14"
-                cursorColor="#39FF14"
+                selectionColor="#F5F5F5"
+                cursorColor="#F5F5F5"
                 style={textInputStyle}
               />
             </View>
@@ -560,7 +560,7 @@ export default function EditProfileScreen() {
         <View className="flex-row gap-4 mx-4 mb-6">
           <TouchableOpacity
             onPress={handleSave}
-            className="flex-1 bg-[#39FF14] rounded-xl py-4"
+            className="flex-1 bg-[#F5F5F5] rounded-xl py-4"
           >
             <Text className="text-black text-center font-bold text-lg">Salvar Alterações</Text>
           </TouchableOpacity>
@@ -654,7 +654,7 @@ export default function EditProfileScreen() {
                   />
                   {/* Overlay circular (área visível) */}
                   <View
-                    className="absolute border-2 border-[#39FF14] rounded-full"
+                    className="absolute border-2 border-[#F5F5F5] rounded-full"
                     style={{
                       width: '80%',
                       height: '80%',
@@ -692,11 +692,11 @@ export default function EditProfileScreen() {
                 {...sliderPanResponder.panHandlers}
               >
                 <View
-                  className="h-full bg-[#39FF14] rounded-full absolute left-0"
+                  className="h-full bg-[#F5F5F5] rounded-full absolute left-0"
                   style={{ width: `${((zoom - 0.5) / 2.5) * 100}%` }}
                 />
                 <View
-                  className="absolute w-5 h-5 bg-[#39FF14] rounded-full border-2 border-black"
+                  className="absolute w-5 h-5 bg-[#F5F5F5] rounded-full border-2 border-black"
                   style={{
                     left: `${((zoom - 0.5) / 2.5) * 100}%`,
                     marginLeft: -10,
@@ -732,7 +732,7 @@ export default function EditProfileScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={applyCrop}
-                className="flex-1 bg-[#39FF14] rounded-xl py-3"
+                className="flex-1 bg-[#F5F5F5] rounded-xl py-3"
               >
                 <Text className="text-black text-center font-medium">Aplicar</Text>
               </TouchableOpacity>
@@ -756,7 +756,7 @@ export default function EditProfileScreen() {
           <TouchableOpacity activeOpacity={1} onPress={(e) => e.stopPropagation()}>
             <Animated.View
               className={`bg-[#15170F] border rounded-3xl p-8 w-full max-w-sm ${
-                notificationType === 'error' ? 'border-red-500' : 'border-[#39FF14]'
+                notificationType === 'error' ? 'border-red-500' : 'border-[#F5F5F5]'
               }`}
               style={{
                 transform: [{ scale: notificationScale }],
@@ -766,20 +766,20 @@ export default function EditProfileScreen() {
               <View className="items-center">
                 <View
                   className={`w-16 h-16 rounded-full items-center justify-center mb-4 ${
-                    notificationType === 'error' ? 'bg-red-500/20' : 'bg-[#39FF14]/20'
+                    notificationType === 'error' ? 'bg-red-500/20' : 'bg-[#F5F5F5]/20'
                   }`}
                 >
                   {notificationType === 'error' ? (
                     <X size={32} color="#ef4444" />
                   ) : (
-                    <Check size={32} color="#39FF14" />
+                    <Check size={32} color="#F5F5F5" />
                   )}
                 </View>
                 <Text className="text-white text-xl font-bold mb-2">{notificationTitle}</Text>
                 <Text className="text-gray-300 mb-6 text-center">{notificationMessage}</Text>
                 <TouchableOpacity
                   onPress={closeNotification}
-                  className="w-full bg-[#39FF14] rounded-xl py-3"
+                  className="w-full bg-[#F5F5F5] rounded-xl py-3"
                 >
                   <Text className="text-black text-center font-medium">OK</Text>
                 </TouchableOpacity>

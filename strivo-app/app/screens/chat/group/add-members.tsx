@@ -3,7 +3,7 @@ import { FlatList, SafeAreaView, Text, TextInput, TouchableOpacity, View } from 
 import UserListItem from './user-list';
 
 // Definição de cores personalizadas para referência (assumindo que estão no tailwind.config.js)
-// '[#39FF14]': '#39FF14'
+// '[#F5F5F5]': '#F5F5F5'
 // 'red-500': '#FF3939'
 
 interface User {
@@ -71,7 +71,7 @@ const AddMembersScreen: React.FC<AddMembersScreenProps> = ({ onCancel, onAdvance
           >
             <Text 
               className={`text-lg font-semibold ${
-                selectedUsers.length > 0 ? 'text-[#39FF14]' : 'text-gray-600'
+                selectedUsers.length > 0 ? 'text-[#F5F5F5]' : 'text-gray-600'
               }`}
             >
               Avançar
@@ -82,9 +82,9 @@ const AddMembersScreen: React.FC<AddMembersScreenProps> = ({ onCancel, onAdvance
         {/* Barra de Pesquisa */}
         <View className="p-4">
           <TextInput
-            className="text-lg text-[#39FF14] border-b border-[#39FF14] pb-2"
+            className="text-lg text-[#F5F5F5] border-b border-[#F5F5F5] pb-2"
             placeholder="Pesquisar Usuário..."
-            placeholderTextColor={ '#39FF14' }
+            placeholderTextColor={ '#F5F5F5' }
             value={searchText}
             onChangeText={setSearchText}
           />

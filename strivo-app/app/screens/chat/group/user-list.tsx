@@ -40,7 +40,7 @@ const UserListItem: React.FC<UserListItemProps> = ({ user, isSelected, onToggle 
       <View
         className={`w-6 h-6 rounded-full border-2 items-center justify-center ${
           isSelected
-            ? 'border-[#39FF14] bg-[#39FF14]'
+            ? 'border-[#F5F5F5] bg-[#F5F5F5]'
             : 'border-gray-500'
         }`}
       >
