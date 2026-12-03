@@ -2,8 +2,8 @@
 
 ![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
 
-[![React Native](https://img.shields.io/badge/React_Native_0.81-20232A?style=flat&logo=react&logoColor=61DAFB)](https://reactnative.dev/)
-[![Expo](https://img.shields.io/badge/Expo_54-000020?style=flat&logo=expo&logoColor=fff)](https://expo.dev/)
+[![React Native](https://img.shields.io/badge/React_Native_0.86-20232A?style=flat&logo=react&logoColor=61DAFB)](https://reactnative.dev/)
+[![Expo](https://img.shields.io/badge/Expo_57-000020?style=flat&logo=expo&logoColor=fff)](https://expo.dev/)
 [![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat&logo=supabase&logoColor=fff)](https://supabase.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
 [![Vercel](https://img.shields.io/badge/Vercel-000?style=flat&logo=vercel&logoColor=fff)](https://vercel.com/)
@@ -16,7 +16,7 @@
 
 | Camada | Tecnologia |
 |--------|-----------|
-| **App** | React Native 0.81 + Expo 54 + Expo Router |
+| **App** | React Native 0.86 + Expo 57 + Expo Router |
 | **Web** | Expo Web (`expo export -p web`) → Vercel |
 | **Estilização** | NativeWind 4 (Tailwind CSS) |
 | **Backend** | Supabase (Auth + Postgres + Storage) |
@@ -42,13 +42,11 @@ Execute o script SQL no [Supabase SQL Editor](https://supabase.com/dashboard/pro
 supabase/setup.sql
 ```
 
-Cria tabelas, trigger de signup, políticas RLS e RPCs (`get_feed`, `get_ranking`, `search_users`).
-
-Crie também o bucket `posts` em **Storage → New bucket** (Public: off).
+Cria tabelas, trigger de signup, políticas RLS, RPCs (`get_feed`, `get_ranking`, `search_users`) e o bucket `posts` com suas policies de Storage.
 
 ### Variáveis de ambiente
 
-Crie `strivo-app/.env`:
+Copie `strivo-app/.env.example` para `strivo-app/.env` e preencha:
 
 ```env
 EXPO_PUBLIC_SUPABASE_URL=https://<projeto>.supabase.co
@@ -80,11 +78,12 @@ O arquivo `vercel.json` já está configurado — basta conectar o repositório 
 | Feature | Arquivo |
 |---------|---------|
 | Autenticação (login / registro) | `app/login.tsx`, `app/register.tsx` |
+| Recuperar / redefinir senha | `app/update-password.tsx` |
 | Perfil de usuário | `app/screens/profile.tsx` |
 | Editar perfil | `app/screens/edit-profile.tsx` |
 | Feed de posts | `app/(tabs)/home.tsx` |
-| Criar post (foto/vídeo) | `app/screens/create-post.tsx` |
-| Ranking de streamers | `app/screens/ranking.tsx` |
+| Criar post (foto/vídeo) | `app/screens/create/create-post.tsx` |
+| Lojas (perfil e cadastro) | `app/screens/stores/` |
 | Busca de usuários | `app/screens/searchScreen.tsx` |
 | Follow / Unfollow | `src/services/follow.ts` |
 | Configurações | `app/screens/configuration.tsx` |
@@ -112,8 +111,8 @@ Strivo/
 │   │   ├── screens/              # Telas secundárias
 │   │   │   ├── profile.tsx
 │   │   │   ├── edit-profile.tsx
-│   │   │   ├── create-post.tsx
-│   │   │   ├── ranking.tsx
+│   │   │   ├── create/create-post.tsx
+│   │   │   ├── stores/           # Perfil e cadastro de lojas
 │   │   │   ├── searchScreen.tsx
 │   │   │   ├── reels.tsx
 │   │   │   ├── live.tsx
@@ -121,8 +120,11 @@ Strivo/
 │   │   │   └── ...
 │   │   ├── login.tsx
 │   │   ├── register.tsx
+│   │   ├── update-password.tsx
 │   │   └── _layout.tsx
 │   ├── src/
+│   │   ├── theme/
+│   │   │   └── strivo.ts         # Tokens de cor, raios e tipografia
 │   │   ├── contexts/
 │   │   │   └── AuthContext.tsx   # Estado global de autenticação
 │   │   ├── lib/
@@ -150,6 +152,7 @@ posts          id, author_id, caption, created_at
 media          id, owner_id, bucket, path, kind (photo|video), status
 post_media     post_id, media_id, order
 follows        follower_id, following_id
+stores         id, owner_id, name, category, description, contact, avatar, cover
 ```
 
 RLS ativo em todas as tabelas. RPCs disponíveis:
@@ -164,11 +167,13 @@ RLS ativo em todas as tabelas. RPCs disponíveis:
 
 ## Design
 
+Os tokens ficam centralizados em `strivo-app/src/theme/strivo.ts` (tema "Feed 3"):
+
 - **Tema**: escuro por padrão
-- **Cor primária**: `#00FF40` / `#39FF14` (verde neon)
-- **Fundo**: `#000000` / `#0F0F0F`
-- **Card**: `#1A1A1A` / `zinc-900`
-- **Borda**: `#2A2A2A` / `zinc-800`
+- **Destaque**: `#39FF14` (verde neon)
+- **Fundo**: `#0B100D`
+- **Superfície**: `#15170F` / `#1E221D`
+- **Borda**: `#262626`
 
 ---
 
