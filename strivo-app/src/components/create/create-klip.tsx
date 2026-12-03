@@ -115,7 +115,7 @@ const CreateKlipScreen = ({ visible, onClose }: CreateKlipScreenProps) => {
                       <Text className="text-white text-xl">✕</Text>
                     </TouchableOpacity>
                   </View>
-                  <Video size={64} color="#00FF40" />
+                  <Video size={64} color="#F5F5F5" />
                   <Text className="text-white mt-3 font-semibold">
                     Vídeo selecionado
                   </Text>

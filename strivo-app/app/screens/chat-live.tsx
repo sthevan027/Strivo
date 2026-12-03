@@ -166,7 +166,7 @@ const LiveChatScreen = () => {
           <View key={msg.id} className="flex-row mb-3">
             <View className="flex-1">
               <View className="flex-row items-center flex-wrap">
-                <Text className="text-[#00FF40] font-semibold text-sm mr-2">
+                <Text className="text-[#F5F5F5] font-semibold text-sm mr-2">
                   {msg.username}
                 </Text>
                 

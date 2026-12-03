@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { SafeAreaView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 // Definição de cores personalizadas para referência (assumindo que estão no tailwind.config.js)
-// '[#39FF14]': '#39FF14'
+// '[#F5F5F5]': '#F5F5F5'
 // 'custom-red': '#FF3939'
 
 interface NewGroupScreenProps {
@@ -40,9 +40,9 @@ const NewGroupScreen: React.FC<NewGroupScreenProps> = ({ onBack, onAddMembers })
         {/* Campo de Nome do Grupo */}
         <View className="p-4">
           <TextInput
-            className="text-lg text-[#39FF14] border-b border-[#39FF14] pb-2"
+            className="text-lg text-[#F5F5F5] border-b border-[#F5F5F5] pb-2"
             placeholder="Nome do grupo"
-            placeholderTextColor={'#39FF14'}
+            placeholderTextColor={'#F5F5F5'}
             value={groupName}
             onChangeText={setGroupName}
           />
@@ -55,7 +55,7 @@ const NewGroupScreen: React.FC<NewGroupScreenProps> = ({ onBack, onAddMembers })
         >
           {/* Ícone sem fundo branco/borda */}
           <View className="w-12 h-12 rounded-full items-center justify-center bg-transparent mr-4">
-            <IconComponent size={28} color={'#39FF14'} />
+            <IconComponent size={28} color={'#F5F5F5'} />
           </View>
           
           {/* Texto "Adicionar Membros" */}
