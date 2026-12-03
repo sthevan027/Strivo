@@ -40,7 +40,8 @@
       "expo-font",
       "expo-camera",
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,

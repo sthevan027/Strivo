@@ -1,192 +1,431 @@
-import CreateGroup from '@/src/components/create-group';
-import { RingAvatar } from '@/src/components/strivo/RingAvatar';
-import { colors, displayFont, radii } from '@/src/theme/strivo';
-import { Conversation } from '@/src/utils/types/message';
-import { useRouter } from 'expo-router';
-import { ArrowLeft, Check, CheckCheck, Plus, Search } from 'lucide-react-native';
-import React, { useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import NewGroupModal from './group/new-modal';
+import { Avatar } from "@/src/components/strivo/Avatar";
+import { BottomSheet } from "@/src/components/ui/BottomSheet";
+import { MenuRow } from "@/src/components/ui/MenuRow";
+import { useAuth } from "@/src/contexts/AuthContext";
+import { useFeedback } from "@/src/contexts/FeedbackContext";
+import {
+  deleteConversations,
+  formatWhen,
+  lastPreview,
+  markAllRead,
+  markRead,
+  openConversationWith,
+  Peer,
+  useConversations,
+} from "@/src/services/conversations";
+import { supabase } from "@/src/lib/supabase";
+import { colors, displayFont, fonts, radii } from "@/src/theme/strivo";
+import { useRouter } from "expo-router";
+import {
+  Check,
+  CheckCheck,
+  ChevronRight,
+  Inbox,
+  MessageSquarePlus,
+  MoreHorizontal,
+  Search,
+  Settings,
+  SquareCheck,
+  Trash2,
+} from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-
-const initialConversations: Conversation[] = [
-  {
-    id: 1,
-    username: 'Lucas Rodrigues Ramon',
-    avatar: 'https://i.pravatar.cc/150?img=12',
-    lastMessage: 'Oi, tudo bem?',
-    time: '14:32',
-    unread: 2,
-    read: false,
-    hasStory: true,
-    messages: [
-      { id: 1, text: 'E aí, como vai?', time: '14:30', sender: 'them' },
-      { id: 2, text: 'Oi, tudo bem?', time: '14:32', sender: 'them' }
-    ]
-  },
-  {
-    id: 2,
-    username: 'Strivo Brasil',
-    avatar: 'https://i.pravatar.cc/150?img=5',
-    lastMessage: 'Vamos marcar aquele treino!',
-    time: '13:45',
-    unread: 0,
-    read: true,
-    hasStory: false,
-    messages: [
-      { id: 1, text: 'Vamos marcar aquele treino!', time: '13:45', sender: 'them' },
-      { id: 2, text: 'Bora sim! Amanhã de manhã?', time: '13:50', sender: 'me' }
-    ]
-  },
-  {
-    id: 3,
-    username: 'Maria Silva',
-    avatar: 'https://i.pravatar.cc/150?img=45',
-    lastMessage: 'Obrigada pela dica 🙏',
-    time: '12:18',
-    unread: 0,
-    read: true,
-    hasStory: true,
-    messages: [
-      { id: 1, text: 'Obrigada pela dica 🙏', time: '12:18', sender: 'them' }
-    ]
-  },
-  {
-    id: 4,
-    username: 'João Santos',
-    avatar: 'https://i.pravatar.cc/150?img=33',
-    lastMessage: 'Você viu o novo vídeo?',
-    time: '11:52',
-    unread: 0,
-    read: false,
-    hasStory: false,
-    messages: [
-      { id: 1, text: 'Você viu o novo vídeo?', time: '11:52', sender: 'them' }
-    ]
-  },
-  {
-    id: 5,
-    username: 'Ana Costa',
-    avatar: 'https://i.pravatar.cc/150?img=20',
-    lastMessage: 'Show! Até amanhã então',
-    time: 'Ontem',
-    unread: 0,
-    read: true,
-    hasStory: true,
-    messages: [
-      { id: 1, text: 'Show! Até amanhã então', time: 'Ontem', sender: 'them' }
-    ]
-  }
-];
+// Aba Conversas — protótipo: design/prototype/Mensagens.dc.html (lista).
 
 export default function MessagesScreen() {
-  const [searchText, setSearchText] = useState<string>('');
-  const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
-  const navigation = useRouter();
-  const [modalVisible, setModalVisible] = useState(false);
-  const [isGroupModalVisible, setIsGroupModalVisible] = useState(false);
+  const router = useRouter();
+  const { confirm, toast } = useFeedback();
+  const conversations = useConversations();
+  const [q, setQ] = useState("");
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [composeOpen, setComposeOpen] = useState(false);
 
-  const filteredConversations = conversations.filter(conv =>
-    conv.username.toLowerCase().includes(searchText.toLowerCase())
-  );
+  const term = q.trim().toLowerCase();
+  const rows = term
+    ? conversations.filter(
+        (c) => c.peer.name.toLowerCase().includes(term) || lastPreview(c).toLowerCase().includes(term),
+      )
+    : conversations;
 
-  const handleConversationPress = (conversation: Conversation) => {
-    setConversations((prev) =>
-      prev.map((conv) => (conv.id === conversation.id ? { ...conv, unread: 0 } : conv))
-    );
-    navigation.navigate('/screens/chat/chat-screen');
-  };
+  function openThread(id: string) {
+    markRead([id]);
+    router.push({ pathname: "/screens/chat/chat-screen", params: { id } });
+  }
+
+  function toggleSelect(id: string) {
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  }
+
+  function endSelection() {
+    setSelecting(false);
+    setSelected([]);
+  }
+
+  async function deleteSelected() {
+    const n = selected.length;
+    const ok = await confirm({
+      title: n === 1 ? "Excluir conversa?" : `Excluir ${n} conversas?`,
+      message: "As mensagens serão apagadas deste aparelho. Essa ação não pode ser desfeita.",
+      confirmLabel: "Excluir",
+    });
+    if (!ok) return;
+    try {
+      await deleteConversations(selected);
+      endSelection();
+      toast(n === 1 ? "Conversa excluída" : "Conversas excluídas");
+    } catch {
+      toast("Não foi possível excluir. Tente de novo.");
+    }
+  }
+
+  async function startWith(peer: Peer) {
+    setComposeOpen(false);
+    try {
+      openThread(await openConversationWith(peer));
+    } catch {
+      toast("Não foi possível abrir a conversa");
+    }
+  }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.headerRow}>
-        <TouchableOpacity onPress={() => navigation.back()}>
-          <ArrowLeft size={20} color={colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Mensagens</Text>
-        <TouchableOpacity onPress={() => setModalVisible(true)}>
-          <Plus size={21} color={colors.accent} />
-        </TouchableOpacity>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">
+          {selecting ? (selected.length ? `${selected.length} selecionada${selected.length > 1 ? "s" : ""}` : "Selecionar") : "Conversas"}
+        </Text>
+        {selecting ? (
+          <Pressable onPress={endSelection} style={styles.cancel} accessibilityRole="button">
+            <Text style={styles.cancelText}>Cancelar</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => setComposeOpen(true)}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel="Nova mensagem"
+            >
+              <MessageSquarePlus size={24} color={colors.text} strokeWidth={1.8} />
+            </Pressable>
+            <Pressable
+              onPress={() => setMenuOpen(true)}
+              style={styles.iconButton}
+              accessibilityRole="button"
+              accessibilityLabel="Mais opções"
+            >
+              <MoreHorizontal size={24} color={colors.text} strokeWidth={1.8} />
+            </Pressable>
+          </View>
+        )}
       </View>
 
-      <View style={styles.searchField}>
-        <Search size={15} color={colors.textDim} />
-        <TextInput
-          placeholder="Pesquisar"
-          placeholderTextColor={colors.textDim}
-          value={searchText}
-          onChangeText={setSearchText}
-          style={styles.searchInput}
-        />
+      <View style={styles.searchWrap}>
+        <View style={styles.search}>
+          <Search size={18} color={colors.textMuted} strokeWidth={2} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Buscar"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Buscar conversas"
+            style={styles.searchInput}
+            autoCorrect={false}
+          />
+        </View>
       </View>
 
-      <FlatList
-        data={filteredConversations}
-        keyExtractor={(c) => String(c.id)}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: 40 }}
-        renderItem={({ item: conv }) => (
-          <TouchableOpacity style={styles.row} activeOpacity={0.7} onPress={() => handleConversationPress(conv)}>
-            <RingAvatar uri={conv.avatar} size={52} ring={conv.hasStory ? "active" : "none"} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.convName} numberOfLines={1}>{conv.username}</Text>
-              <View style={styles.lastMessageRow}>
-                {conv.read ? (
-                  <CheckCheck size={14} color={colors.accent} />
-                ) : (
-                  <Check size={14} color={colors.textDim} />
-                )}
+      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+        {rows.map((c) => {
+          const isSelected = selected.includes(c.id);
+          return (
+            <Pressable
+              key={c.id}
+              onPress={() => (selecting ? toggleSelect(c.id) : openThread(c.id))}
+              onLongPress={() => {
+                setSelecting(true);
+                toggleSelect(c.id);
+              }}
+              style={styles.row}
+              accessibilityRole="button"
+              accessibilityState={selecting ? { selected: isSelected } : undefined}
+              accessibilityLabel={`Conversa com ${c.peer.name}`}
+            >
+              {selecting ? (
+                <View style={[styles.check, isSelected && styles.checkOn]}>
+                  {isSelected ? <Check size={14} color={colors.onPrimary} strokeWidth={3} /> : null}
+                </View>
+              ) : null}
+              <Avatar uri={c.peer.avatar} name={c.peer.name} seed={c.peer.id} size={52} />
+              <View style={styles.rowBody}>
+                <Text style={[styles.name, c.unread && styles.bold]} numberOfLines={1}>
+                  {c.peer.name}
+                </Text>
                 <Text
-                  style={[styles.lastMessage, conv.unread > 0 && styles.lastMessageUnread]}
+                  style={[styles.preview, c.unread && { color: colors.text, fontFamily: fonts.bodyBold }]}
                   numberOfLines={1}
                 >
-                  {conv.lastMessage}
+                  {lastPreview(c)}
                 </Text>
               </View>
-            </View>
-            <View style={styles.metaCol}>
-              <Text style={[styles.time, conv.unread > 0 && styles.timeUnread]}>{conv.time}</Text>
-              {conv.unread > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadBadgeText}>{conv.unread}</Text>
-                </View>
-              )}
-            </View>
-          </TouchableOpacity>
-        )}
-      />
+              <View style={styles.rowMeta}>
+                <Text style={styles.time}>{formatWhen(c.updatedAt)}</Text>
+                {c.unread ? <View style={styles.unread} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
 
-      <CreateGroup
-        setIsGroupModalVisible={() => {
-          setModalVisible(false);
-          setTimeout(() => setIsGroupModalVisible(true), 50);
-        }}
-        visible={modalVisible}
-        onClose={() => setModalVisible(false)}
-      />
+        {rows.length === 0 ? (
+          term ? (
+            <Text style={styles.noRows}>Nenhuma conversa encontrada.</Text>
+          ) : (
+            <View style={styles.empty}>
+              <View style={styles.emptyIcon}>
+                <Inbox size={36} color={colors.textDim} strokeWidth={1.6} />
+              </View>
+              <Text style={styles.emptyTitle}>Nenhuma conversa ainda</Text>
+              <Text style={styles.emptyText}>Mande uma mensagem para alguém que você segue.</Text>
+              <Pressable onPress={() => setComposeOpen(true)} style={styles.emptyButton} accessibilityRole="button">
+                <Text style={styles.emptyButtonText}>Nova mensagem</Text>
+              </Pressable>
+            </View>
+          )
+        ) : null}
+      </ScrollView>
 
-      <NewGroupModal
-        visible={isGroupModalVisible}
-        onClose={() => setIsGroupModalVisible(false)}
-      />
+      {selecting && selected.length > 0 ? (
+        <View style={styles.selBar}>
+          <Pressable
+            onPress={() => {
+              markRead(selected);
+              endSelection();
+              toast("Marcadas como lidas");
+            }}
+            style={styles.selAction}
+            accessibilityRole="button"
+          >
+            <CheckCheck size={20} color={colors.text} />
+            <Text style={styles.selText}>Marcar como lida</Text>
+          </Pressable>
+          <Pressable onPress={deleteSelected} style={styles.selAction} accessibilityRole="button">
+            <Trash2 size={20} color={colors.danger} />
+            <Text style={[styles.selText, { color: colors.danger }]}>Excluir</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <BottomSheet visible={menuOpen} onClose={() => setMenuOpen(false)} scrollable={false}>
+        <MenuRow
+          icon={<SquareCheck size={20} color={colors.text} />}
+          label="Selecionar conversas"
+          onPress={() => {
+            setMenuOpen(false);
+            setSelecting(true);
+          }}
+        />
+        <MenuRow
+          icon={<CheckCheck size={20} color={colors.text} />}
+          label="Marcar todas como lidas"
+          onPress={() => {
+            markAllRead();
+            setMenuOpen(false);
+            toast("Todas marcadas como lidas");
+          }}
+        />
+        <MenuRow
+          icon={<Settings size={20} color={colors.text} />}
+          label="Configurações de mensagens"
+          onPress={() => {
+            setMenuOpen(false);
+            toast("Configurações de mensagens chegam em breve");
+          }}
+        />
+      </BottomSheet>
+
+      <ComposeSheet visible={composeOpen} onClose={() => setComposeOpen(false)} onPick={startWith} />
     </SafeAreaView>
+  );
+}
+
+/** "Nova mensagem": busca contas reais (search_users) para começar uma conversa. */
+function ComposeSheet({
+  visible,
+  onClose,
+  onPick,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onPick: (peer: Peer) => void;
+}) {
+  const { user } = useAuth();
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<{ id: string; name: string; username: string | null; avatar: string | null }[]>([]);
+  const [loading, setLoading] = useState(false);
+  const term = q.trim();
+
+  useEffect(() => {
+    if (term.length < 2) return;
+    let alive = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      const { data } = await supabase.rpc("search_users", {
+        q: term,
+        current_user_id: user?.id ?? "00000000-0000-0000-0000-000000000000",
+      });
+      if (alive) {
+        setResults(data ?? []);
+        setLoading(false);
+      }
+    }, 250);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [term, user?.id]);
+
+  const shown = term.length >= 2 ? results : [];
+
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title="Nova mensagem">
+      <View style={styles.composeSearch}>
+        <View style={styles.search}>
+          <Search size={18} color={colors.textMuted} strokeWidth={2} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Para: nome ou @"
+            placeholderTextColor={colors.textMuted}
+            accessibilityLabel="Buscar pessoa"
+            style={styles.searchInput}
+            autoCorrect={false}
+            autoCapitalize="none"
+          />
+        </View>
+      </View>
+      {loading && shown.length === 0 ? <ActivityIndicator color={colors.text} style={{ marginVertical: 24 }} /> : null}
+      {shown.map((u) => (
+        <Pressable
+          key={u.id}
+          onPress={() => onPick({ id: u.id, name: u.username ?? u.name, avatar: u.avatar })}
+          style={styles.contact}
+          accessibilityRole="button"
+        >
+          <Avatar uri={u.avatar} name={u.username ?? u.name} seed={u.id} size={44} />
+          <View style={styles.rowBody}>
+            <Text style={styles.name} numberOfLines={1}>
+              {u.username ?? u.name}
+            </Text>
+            {u.username ? (
+              <Text style={styles.preview} numberOfLines={1}>
+                {u.name}
+              </Text>
+            ) : null}
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Pressable>
+      ))}
+      {!loading && term.length >= 2 && shown.length === 0 ? (
+        <Text style={styles.noRows}>Ninguém encontrado com “{term}”.</Text>
+      ) : null}
+      {term.length < 2 ? <Text style={styles.composeHint}>Digite pelo menos 2 letras para buscar.</Text> : null}
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8 },
-  title: { flex: 1, fontSize: 19, color: colors.textStrong, marginLeft: 4, ...displayFont },
-  searchField: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 18, marginTop: 8, marginBottom: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: 14, paddingVertical: 10 },
-  searchInput: { flex: 1, fontSize: 13, color: colors.text },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 18, paddingVertical: 10 },
-  convName: { fontSize: 14, fontWeight: "700", color: colors.textStrong },
-  lastMessageRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  lastMessage: { fontSize: 12.5, color: colors.textDim, flexShrink: 1 },
-  lastMessageUnread: { color: colors.text, fontWeight: "600" },
-  metaCol: { alignItems: "flex-end", gap: 6, flexShrink: 0 },
-  time: { fontSize: 11, color: colors.textDim },
-  timeUnread: { color: colors.accent, fontWeight: "600" },
-  unreadBadge: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-  unreadBadgeText: { fontSize: 10, fontWeight: "700", color: colors.bg },
+  header: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 16,
+    paddingRight: 6,
+  },
+  title: { ...displayFont, fontSize: 22, color: colors.text },
+  headerActions: { flexDirection: "row" },
+  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  cancel: { height: 44, justifyContent: "center", paddingHorizontal: 12 },
+  cancelText: { color: colors.link, fontFamily: fonts.bodyBold, fontSize: 14 },
+
+  searchWrap: { paddingHorizontal: 16, paddingBottom: 8 },
+  search: {
+    height: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: radii.sm,
+    backgroundColor: colors.input,
+    paddingHorizontal: 12,
+  },
+  searchInput: { flex: 1, minWidth: 0, color: colors.text, fontFamily: fonts.body, fontSize: 14, outlineWidth: 0 },
+
+  list: { paddingTop: 4, paddingBottom: 24 },
+  row: { height: 72, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: colors.textDisabled,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  rowBody: { flex: 1, minWidth: 0 },
+  name: { color: colors.text, fontFamily: fonts.body, fontSize: 14 },
+  bold: { fontFamily: fonts.bodyBold },
+  preview: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, marginTop: 2 },
+  rowMeta: { alignItems: "flex-end", gap: 6 },
+  time: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11 },
+  unread: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brand },
+
+  noRows: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    textAlign: "center",
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+  },
+  empty: { alignItems: "center", paddingTop: 64, paddingHorizontal: 36, gap: 10 },
+  emptyIcon: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  emptyTitle: { ...displayFont, fontSize: 20, color: colors.text, textAlign: "center" },
+  emptyText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, lineHeight: 21, textAlign: "center" },
+  emptyButton: {
+    marginTop: 10,
+    height: 48,
+    minWidth: 200,
+    borderRadius: 24,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 32,
+  },
+  emptyButtonText: { color: colors.onPrimary, fontFamily: fonts.bodyBold, fontSize: 15 },
+
+  selBar: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    backgroundColor: colors.bg,
+  },
+  selAction: { flex: 1, height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  selText: { color: colors.text, fontFamily: fonts.bodySemibold, fontSize: 14 },
+
+  composeSearch: { paddingHorizontal: 16, paddingBottom: 8 },
+  contact: { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
+  composeHint: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, textAlign: "center", paddingVertical: 24 },
 });
