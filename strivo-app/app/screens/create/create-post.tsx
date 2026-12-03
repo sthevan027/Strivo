@@ -137,13 +137,13 @@ export default function CreatePostScreen() {
         <View className="absolute bottom-24 left-0 right-0 flex-row justify-center gap-6">
           <TouchableOpacity onPress={() => pickMedia("image")} className="items-center">
             <View className="bg-black/70 p-4 rounded-full">
-              <ImageIcon size={22} color="#00FF40" />
+              <ImageIcon size={22} color="#F5F5F5" />
             </View>
             <Text className="text-white text-xs mt-1">Foto</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => pickMedia("video")} className="items-center">
             <View className="bg-black/70 p-4 rounded-full">
-              <Video size={22} color="#00FF40" />
+              <Video size={22} color="#F5F5F5" />
             </View>
             <Text className="text-white text-xs mt-1">Vídeo</Text>
           </TouchableOpacity>
@@ -167,7 +167,7 @@ export default function CreatePostScreen() {
         <TouchableOpacity
           onPress={handlePost}
           disabled={loading}
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#00FF40] px-10 py-4 rounded-full flex-row items-center gap-2"
+          className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-[#F5F5F5] px-10 py-4 rounded-full flex-row items-center gap-2"
         >
           {loading ? (
             <ActivityIndicator color="#000" />
