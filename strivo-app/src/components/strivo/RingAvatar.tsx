@@ -9,8 +9,8 @@ export function RingAvatar({
 }: {
   uri?: string | null;
   size?: number;
-  /** "active" = anel verde (story novo), "seen" = cinza (já visto), "none" = sem anel */
-  ring?: "active" | "seen" | "none";
+  /** "active" = storie novo (gradiente azul), "live" = ao vivo (vermelho), "seen" = já visto (cinza), "none" = sem anel */
+  ring?: "active" | "live" | "seen" | "none";
 }) {
   if (ring === "none") {
     return (
@@ -26,7 +26,15 @@ export function RingAvatar({
 
   return (
     <LinearGradient
-      colors={ring === "active" ? [colors.accent, colors.accentSoft, colors.accent] : ["#262626", "#262626"]}
+      colors={
+        ring === "active"
+          ? colors.ringNew
+          : ring === "live"
+            ? [colors.live, colors.live]
+            : [colors.ringSeen, colors.ringSeen]
+      }
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
       style={{ width: size, height: size, borderRadius: size / 2, padding, alignItems: "center", justifyContent: "center" }}
     >
       <View style={{ width: size - padding * 2, height: size - padding * 2, borderRadius: (size - padding * 2) / 2, backgroundColor: colors.bg, padding: 2, alignItems: "center", justifyContent: "center" }}>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Strivo — Interesses</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0C1014}
+a{text-decoration:none;color:inherit}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0C1014;color:#F5F5F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;position:relative"><header style="height:56px;flex:none;display:flex;align-items:center;padding:0 6px 0 4px"><a href="Cadastro.dc.html" aria-label="Voltar" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#F5F5F5"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5F5F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><div style="flex:1;font-size:17px;font-weight:700"></div><a href="Main.dc.html" style="padding:10px 8px;margin:-10px -8px;font-size:14px;font-weight:600;color:#A8AFB6;padding-right:14px">Pular</a></header>
+<div style="display:flex;gap:6px;padding:0 24px"><i style="flex:1;height:4px;border-radius:2px;background:#F5F5F5;display:block"></i><i style="flex:1;height:4px;border-radius:2px;background:#F5F5F5;display:block"></i><i style="flex:1;height:4px;border-radius:2px;background:#F5F5F5;display:block"></i></div>
+<div style="flex:1;padding:26px 24px 0;display:flex;flex-direction:column">
+<div style="font-family:Sora,sans-serif;font-weight:800;font-size:28px;letter-spacing:-.5px">O que você curte?</div>
+<div style="font-size:14px;color:#A8AFB6;margin-top:8px;line-height:1.45">Escolha pelo menos 3 para personalizar seu início.</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:26px"><sc-for list="{{ chips }}" as="c" hint-placeholder-count="14"><button onClick="{{ c.pick }}" style="height:46px;padding:0 16px;border-radius:12px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;background:{{ c.bg }};border:1.5px solid {{ c.bd }};color:{{ c.fg }};box-sizing:border-box"><sc-if value="{{ c.on }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F5F5F5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if>{{ c.t }}</button></sc-for></div>
+<div style="flex:1"></div>
+<div style="text-align:center;font-size:13px;color:#A8AFB6;margin-bottom:12px">{{ countLabel }}</div>
+<div style="padding-bottom:36px"><a href="{{ nextHref }}" style="display:flex;align-items:center;justify-content:center;height:50px;border-radius:12px;font-weight:700;font-size:16px;background:{{ nBg }};color:{{ nFg }}">{{ nLabel }}</a></div></div><sc-if value="{{ cfOn }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:0 28px"><div style="position:absolute;inset:0;background:rgba(0,0,0,.72)"></div><div role="dialog" style="position:relative;width:100%;background:#1B2128;border:1px solid #2A3139;border-radius:22px;padding:24px 20px 16px;box-sizing:border-box;box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center"><div style="font-family:Sora,sans-serif;font-size:18px;font-weight:800;letter-spacing:-.2px">{{ cfT }}</div><div style="font-size:14px;color:#A8AFB6;line-height:1.45;margin-top:8px">{{ cfM }}</div><div style="display:flex;gap:10px;margin-top:20px"><button onClick="{{ cfNo }}" style="flex:1;height:48px;border-radius:14px;border:0;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;background:#2A3038;color:#F5F5F5;font-weight:600">Cancelar</button><button onClick="{{ cfYes }}" style="flex:1;height:48px;border-radius:14px;border:0;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;background:{{ cfBg }};color:{{ cfFg }}">{{ cfY }}</button></div></div></div></sc-if><sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:0;right:0;bottom:100px;z-index:90;display:flex;justify-content:center;pointer-events:none"><div style="background:#F5F5F5;color:#0C1014;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.5)">{{ toastMsg }}</div></div></sc-if></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p){super(p);this.state=Object.assign({sheet:null,toast:'',rr:-1,rdone:false,repWho:''},{sel:[1,1,0,1,0,1,1,0,0,0,0,0,0,0]});}
+openS(k){this.setState({sheet:k});}
+closeS(){this.setState({sheet:null,rr:-1,rdone:false});}
+toast(m){this.setState({toast:m});clearTimeout(this._tt);this._tt=setTimeout(()=>this.setState({toast:''}),1800);}
+act(m){this.setState({sheet:null});this.toast(m);}
+ask(t,m,y,fn,d){this._cf=fn;this.setState({cf:{t:t,m:m,y:y,d:d!==false}});}
+
+renderVals(){const s=this.state;const AVC=['#7A3A2A','#34437A','#6E3454','#6E5226','#276060','#523470'];const TGJ=['radial-gradient(circle at 70% 30%,#d9653b 0,transparent 60%),linear-gradient(150deg,#3a1c14,#120a08)','linear-gradient(150deg,#2a4a5a,#0d151a)','linear-gradient(150deg,#3a1d5a,#120d1a)','linear-gradient(150deg,#5a3a1d,#1a120d)','linear-gradient(150deg,#1d3a5a,#0d121a)','linear-gradient(150deg,#4a5a1d,#141a0d)'];const o={close:()=>this.closeS(),hasToast:!!s.toast,toastMsg:s.toast,cfOn:!!s.cf,cfT:s.cf?s.cf.t:'',cfM:s.cf?s.cf.m:'',cfY:s.cf?s.cf.y:'',cfBg:s.cf&&!s.cf.d?'#F5F5F5':'#FF2D55',cfFg:s.cf&&!s.cf.d?'#0C1014':'#fff',cfNo:()=>this.setState({cf:null}),cfYes:()=>{const f=this._cf;this._cf=null;this.setState({cf:null});if(f)f();}};
+
+const names=['Jogos','Música','Esportes','Culinária','Só conversando','Tecnologia','Arte e criatividade','Ciência','Podcasts','Educação','IRL','Entretenimento','Humor','Cinema e séries'];
+const n=s.sel.filter(Boolean).length;
+o.chips=names.map((t,i)=>{const on=!!s.sel[i];return{t,on,bg:on?'rgba(255,255,255,.10)':'#151B21',bd:on?'#F5F5F5':'#1F252B',fg:on?'#F5F5F5':'#F5F5F5',pick:()=>{const a=[...s.sel];a[i]=a[i]?0:1;this.setState({sel:a});}};});
+o.countLabel=n+(n===1?' selecionado':' selecionados');o.nextHref=n>=3?'Main.dc.html':'#';o.nBg=n>=3?'#F5F5F5':'#2A3038';o.nFg=n>=3?'#0C1014':'#A8AFB6';o.nLabel=n>=3?'Concluir':'Escolha mais '+(3-n);
+
+return o;}
+}
+</script>
+</body>
+</html>

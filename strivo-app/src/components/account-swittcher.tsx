@@ -141,7 +141,7 @@ export default function AccountSwitcher({
             activeOpacity={0.7}
           >
             <View style={styles.addIconContainer}>
-              <Plus color="#00FF40" size={24} strokeWidth={2.5} />
+              <Plus color="#F5F5F5" size={24} strokeWidth={2.5} />
             </View>
             <Text style={styles.addAccountText}>Adicionar conta</Text>
           </TouchableOpacity>
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     borderRadius: 20,
     overflow: 'hidden',
-    shadowColor: '#00FF40',
+    shadowColor: '#F5F5F5',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.3,
     shadowRadius: 15,
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     borderWidth: 2,
-    borderColor: '#00FF40',
+    borderColor: '#F5F5F5',
   },
   activeIndicator: {
     position: 'absolute',
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#00FF40',
+    backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
   },
   activeLabel: {
     fontSize: 13,
-    color: '#00FF40',
+    color: '#F5F5F5',
     marginTop: 2,
     fontWeight: '500',
   },
@@ -271,13 +271,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 2,
-    borderColor: '#00FF40',
+    borderColor: '#F5F5F5',
     borderStyle: 'dashed',
   },
   addAccountText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#00FF40',
+    color: '#F5F5F5',
     marginLeft: 14,
   },
 });
