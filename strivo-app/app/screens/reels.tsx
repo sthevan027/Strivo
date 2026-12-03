@@ -396,8 +396,8 @@ const KlipsScreen = () => {
             >
               <Heart
                 size={14}
-                color={item.isLiked ? '#00FF40' : '#9CA3AF'}
-                fill={item.isLiked ? '#00FF40' : 'none'}
+                color={item.isLiked ? '#FF2D55' : '#9CA3AF'}
+                fill={item.isLiked ? '#FF2D55' : 'none'}
                 strokeWidth={2}
               />
               {item.likes > 0 && (
@@ -414,8 +414,8 @@ const KlipsScreen = () => {
             >
               <ThumbsDown
                 size={14}
-                color={item.isDisliked ? '#00FF40' : '#9CA3AF'}
-                fill={item.isDisliked ? '#00FF40' : 'none'}
+                color={item.isDisliked ? '#F5F5F5' : '#9CA3AF'}
+                fill={item.isDisliked ? '#F5F5F5' : 'none'}
                 strokeWidth={2}
               />
             </TouchableOpacity>
@@ -431,7 +431,7 @@ const KlipsScreen = () => {
             {item.likedByCreator && (
               <>
                 <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#6B7280', marginHorizontal: 8 }} />
-                <Heart size={12} color="#00FF40" fill="#00FF40" />
+                <Heart size={12} color="#FF2D55" fill="#FF2D55" />
                 <Text style={{ color: '#9CA3AF', fontSize: 11, marginLeft: 4 }}>
                   Curtido pelo criador
                 </Text>
@@ -588,8 +588,8 @@ const KlipsScreen = () => {
         <TouchableOpacity onPress={toggleLike} style={{ alignItems: 'center', marginBottom: 24 }}>
           <Heart
             size={32}
-            color={item.isLiked ? '#00FF40' : '#fff'}
-            fill={item.isLiked ? '#00FF40' : 'none'}
+            color={item.isLiked ? '#FF2D55' : '#fff'}
+            fill={item.isLiked ? '#FF2D55' : 'none'}
             strokeWidth={1.5}
           />
           <Text style={{ color: 'white', fontSize: 13, fontWeight: '500', marginTop: 4 }}>
@@ -639,7 +639,7 @@ const KlipsScreen = () => {
             <TouchableOpacity
               onPress={toggleFollow}
               style={{
-                backgroundColor: '#00FF40',
+                backgroundColor: '#F5F5F5',
                 paddingHorizontal: 20,
                 paddingVertical: 6,
                 borderRadius: 20,
@@ -826,7 +826,7 @@ const KlipsScreen = () => {
                     marginLeft: 10,
                   }}
                 >
-                  <Text style={{ color: '#00FF40', fontWeight: '600', fontSize: 15 }}>
+                  <Text style={{ color: '#F5F5F5', fontWeight: '600', fontSize: 15 }}>
                     Enviar
                   </Text>
                 </TouchableOpacity>
