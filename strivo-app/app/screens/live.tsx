@@ -196,7 +196,7 @@ export default function LiveScreen() {
 
           {!isLive && (
             <View style={styles.readyOverlay}>
-              <Radio color="#39FF14" size={22} />
+              <Radio color="#F5F5F5" size={22} />
               <Text style={styles.readyTitle}>Sua live está pronta</Text>
               <Text style={styles.readySubtitle}>Confira a câmera e comece a transmitir.</Text>
               <Pressable style={styles.startButton} onPress={() => setIsLive(true)}>
@@ -218,7 +218,7 @@ export default function LiveScreen() {
                 returnKeyType="send"
                 style={styles.chatInput}
               />
-              <Pressable onPress={sendMessage} hitSlop={8}><Send color="#39FF14" size={20} /></Pressable>
+              <Pressable onPress={sendMessage} hitSlop={8}><Send color="#F5F5F5" size={20} /></Pressable>
               <Pressable style={styles.giftButton} onPress={() => {}}><Gift color="#FFF" size={19} /></Pressable>
             </View>
           )}
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   gradient: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
   topBar: { position: "absolute", top: 14, left: 14, right: 14, zIndex: 3, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   creatorChip: { flexDirection: "row", alignItems: "center", paddingRight: 10, paddingVertical: 5, borderRadius: 25, backgroundColor: "rgba(20,20,20,0.78)" },
-  creatorAvatar: { width: 38, height: 38, marginRight: 8, borderRadius: 19, backgroundColor: "#39FF14", alignItems: "center", justifyContent: "center" },
+  creatorAvatar: { width: 38, height: 38, marginRight: 8, borderRadius: 19, backgroundColor: "#F5F5F5", alignItems: "center", justifyContent: "center" },
   creatorAvatarText: { color: "#000", fontSize: 19, fontWeight: "900" },
   creatorName: { color: "#FFF", fontSize: 13, fontWeight: "800" },
   creatorViewers: { color: "#D4D4D8", fontSize: 10, marginTop: 2 },
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   liveBadgeText: { color: "#FFF", fontSize: 10, fontWeight: "900", letterSpacing: 0.7 },
   closeButton: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.62)" },
   titleOverlay: { position: "absolute", left: 18, right: 76, bottom: 190, zIndex: 3 },
-  category: { color: "#39FF14", fontSize: 10, fontWeight: "900", letterSpacing: 1.1, marginBottom: 5 },
+  category: { color: "#F5F5F5", fontSize: 10, fontWeight: "900", letterSpacing: 1.1, marginBottom: 5 },
   title: { color: "#FFF", fontSize: 20, fontWeight: "800", lineHeight: 26 },
   sideActions: { position: "absolute", right: 12, bottom: 158, zIndex: 3, alignItems: "center", gap: 17 },
   sideAction: { alignItems: "center", justifyContent: "center", minWidth: 46 },
@@ -258,11 +258,11 @@ const styles = StyleSheet.create({
   cameraOff: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 30 },
   cameraOffTitle: { color: "#FFF", fontSize: 16, fontWeight: "700", marginTop: 14 },
   cameraOffSubtitle: { color: "#A1A1AA", fontSize: 13, marginTop: 6 },
-  permissionButton: { marginTop: 18, backgroundColor: "#39FF14", borderRadius: 12, paddingHorizontal: 18, paddingVertical: 11 },
+  permissionButton: { marginTop: 18, backgroundColor: "#F5F5F5", borderRadius: 12, paddingHorizontal: 18, paddingVertical: 11 },
   permissionButtonText: { color: "#000", fontWeight: "800" },
   chatContainer: { position: "absolute", left: 14, right: 72, bottom: 74, maxHeight: 180, zIndex: 3 },
   chatMessage: { alignSelf: "flex-start", flexDirection: "row", gap: 6, maxWidth: "100%", marginBottom: 7, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.52)" },
-  chatUsername: { color: "#39FF14", fontSize: 12, fontWeight: "800" },
+  chatUsername: { color: "#F5F5F5", fontSize: 12, fontWeight: "800" },
   chatText: { color: "#FFF", fontSize: 12, flexShrink: 1 },
   chatInputRow: { position: "absolute", left: 14, right: 14, bottom: 16, zIndex: 4, height: 44, flexDirection: "row", alignItems: "center", gap: 9, paddingLeft: 13, paddingRight: 6, borderRadius: 23, backgroundColor: "rgba(20,20,20,0.92)" },
   chatInput: { flex: 1, height: 42, color: "#FFF", fontSize: 13 },
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   readyOverlay: { position: "absolute", left: 18, right: 18, bottom: 40, zIndex: 3, padding: 18, borderRadius: 18, alignItems: "center", backgroundColor: "rgba(12,12,12,0.88)" },
   readyTitle: { color: "#FFF", fontSize: 16, fontWeight: "800", marginTop: 8 },
   readySubtitle: { color: "#D4D4D8", fontSize: 12, marginTop: 5, marginBottom: 14 },
-  startButton: { width: "100%", height: 48, borderRadius: 13, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, backgroundColor: "#39FF14" },
+  startButton: { width: "100%", height: 48, borderRadius: 13, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, backgroundColor: "#F5F5F5" },
   startButtonText: { color: "#000", fontSize: 14, fontWeight: "900" },
   endButton: { position: "absolute", left: 18, bottom: 19, zIndex: 4, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 13, backgroundColor: "rgba(225,29,72,0.9)" },
   endButtonText: { color: "#FFF", fontSize: 10, fontWeight: "900" },
