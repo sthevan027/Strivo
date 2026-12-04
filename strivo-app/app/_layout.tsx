@@ -1,6 +1,22 @@
+// Estilos do NativeWind (classes className) para o app inteiro.
+import "../global.css";
 import { AuthProvider, useAuth } from "@/src/contexts/AuthContext";
+import { FeedbackProvider } from "@/src/contexts/FeedbackContext";
+import { colors } from "@/src/theme/strivo";
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from "@expo-google-fonts/inter";
+import { Sora_700Bold, Sora_800ExtraBold } from "@expo-google-fonts/sora";
+import { useFonts } from "expo-font";
 import { router, Stack, useSegments } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RouteGuard({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -32,11 +48,36 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Sora_700Bold,
+    Sora_800ExtraBold,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+  const ready = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  // Se a fonte falhar, o app segue com a fonte do sistema em vez de travar.
+  if (!ready) return null;
+
   return (
     <AuthProvider>
-      <RouteGuard>
-        <Stack screenOptions={{ headerShown: false }} />
-      </RouteGuard>
+      <FeedbackProvider>
+        <StatusBar style="light" />
+        <RouteGuard>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg },
+            }}
+          />
+        </RouteGuard>
+      </FeedbackProvider>
     </AuthProvider>
   );
 }
