@@ -463,7 +463,9 @@ const KlipsScreen = () => {
         style={{ width: '100%', height: '100%' }}
       >
         <Video
-          ref={(ref) => (videoRefs.current[index] = ref)}
+          ref={(ref) => {
+            videoRefs.current[index] = ref;
+          }}
           source={{ uri: item.videoUrl }}
           style={{ width: '100%', height: '100%' }}
           resizeMode={ResizeMode.COVER}

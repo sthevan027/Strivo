@@ -1,6 +1,29 @@
+import "../global.css";
+import { ToastProvider } from "@/src/components/ui/toast";
 import { AuthProvider, useAuth } from "@/src/contexts/AuthContext";
-import { router, Stack, useSegments } from "expo-router";
+import { colors } from "@/src/theme/tokens";
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from "@expo-google-fonts/inter";
+import { Sora_700Bold, Sora_800ExtraBold } from "@expo-google-fonts/sora";
+import { useFonts } from "expo-font";
+import { router, SplashScreen, Stack, useSegments } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** Só para visitantes: quem já está logado é mandado para o início. */
+const GUEST_ONLY = new Set(["login"]);
+/**
+ * Acessíveis sem login. `register` e `recover` ficam fora de GUEST_ONLY
+ * porque abrem sessão no meio do fluxo (cadastro → interesses; código de
+ * recuperação → nova senha) e a própria tela decide para onde seguir.
+ */
+const PUBLIC = new Set([...GUEST_ONLY, "register", "recover", "verify-email", "auth"]);
 
 function RouteGuard({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -8,17 +31,12 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isLoading) return;
+    const first = (segments[0] ?? "") as string;
 
-    const inAuthGroup =
-      segments[0] === "login" ||
-      segments[0] === "register" ||
-      segments[0] === "verify-email" ||
-      segments[0] === "auth"; // covers auth/callback OAuth flow
-
-    if (!user && !inAuthGroup) {
+    if (!user && !PUBLIC.has(first)) {
       router.replace("/login");
-    } else if (user && inAuthGroup) {
-      router.replace("/(tabs)");
+    } else if (user && GUEST_ONLY.has(first)) {
+      router.replace("/home");
     }
   }, [user, isLoading, segments]);
 
@@ -26,11 +44,36 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Sora_700Bold,
+    Sora_800ExtraBold,
+  });
+
+  const ready = fontsLoaded || !!fontError;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  if (!ready) return null;
+
   return (
     <AuthProvider>
-      <RouteGuard>
-        <Stack screenOptions={{ headerShown: false }} />
-      </RouteGuard>
+      <ToastProvider>
+        <StatusBar style="light" />
+        <RouteGuard>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.canvas },
+            }}
+          />
+        </RouteGuard>
+      </ToastProvider>
     </AuthProvider>
   );
 }

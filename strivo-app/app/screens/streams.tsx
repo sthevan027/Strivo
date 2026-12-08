@@ -3,7 +3,6 @@ import { ArrowRight, Circle, Search, User } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import "../../global.css";
 
 interface Categories{
   id:number;

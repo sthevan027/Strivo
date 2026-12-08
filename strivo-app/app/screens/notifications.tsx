@@ -43,15 +43,18 @@ const weekNotifications = [
   },
 ];
 
+type FollowNotification = (typeof todayNotifications)[number];
+type InteractionNotification = (typeof weekNotifications)[number];
+
 export default function NotificationsScreen() {
-  const [followState, setFollowState] = useState({});
+  const [followState, setFollowState] = useState<Record<string, boolean>>({});
   const navigation = useRouter();
 
-  const handleFollow = (id) => {
+  const handleFollow = (id: string) => {
     setFollowState((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const renderFollow = (item) => (
+  const renderFollow = (item: FollowNotification) => (
     <View className="flex-row items-center justify-between py-3 px-4">
       <View className="flex-row items-center gap-3">
         <Image source={{ uri: item.user.avatar }} className="w-12 h-12 rounded-full" />
@@ -70,7 +73,7 @@ export default function NotificationsScreen() {
     </View>
   );
 
-  const renderInteraction = (item) => (
+  const renderInteraction = (item: InteractionNotification) => (
     <View className="flex-row items-center justify-between py-3 px-4">
       <View className="flex-row items-center gap-3 w-3/4">
         <Image source={{ uri: item.user.avatar }} className="w-12 h-12 rounded-full" />

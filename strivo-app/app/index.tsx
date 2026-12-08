@@ -1,28 +1,22 @@
+import { LogoMark } from "@/src/components/ui/logo";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { Redirect } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 
+/** Abertura: logo centralizado enquanto a sessão é restaurada. */
 export default function Index() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
     return (
       <View
-        style={{
-          flex: 1,
-          backgroundColor: "#0F0F0F",
-          justifyContent: "center",
-          alignItems: "center",
-        }}
+        className="flex-1 items-center justify-center bg-canvas"
+        accessibilityLabel="Carregando o Strivo"
       >
-        <ActivityIndicator color="#4CAF50" size="large" />
+        <LogoMark height={104} />
       </View>
     );
   }
 
-  if (user) {
-    return <Redirect href="/(tabs)" />;
-  }
-
-  return <Redirect href="/login" />;
+  return <Redirect href={user ? "/home" : "/login"} />;
 }

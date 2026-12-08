@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
 } from "react";
+import { toAuthError } from "../lib/auth-errors";
 import { supabase } from "../lib/supabase";
 
 export interface AuthUser {
@@ -29,7 +30,13 @@ interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   login(email: string, password: string): Promise<void>;
-  register(data: RegisterData): Promise<void>;
+  /** Retorna `needsConfirmation: true` quando o Supabase exige confirmar o e-mail. */
+  register(data: RegisterData): Promise<{ needsConfirmation: boolean }>;
+  /** Envia o código de recuperação de senha para o e-mail. */
+  sendPasswordReset(email: string): Promise<void>;
+  /** Valida o código recebido; em caso de sucesso abre uma sessão de recuperação. */
+  verifyRecoveryCode(email: string, code: string): Promise<void>;
+  updatePassword(password: string): Promise<void>;
   logout(): Promise<void>;
   refreshUser(): Promise<void>;
 }
@@ -86,7 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email,
       password,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw toAuthError(error);
     if (data.user) await loadUser(data.user.id);
   }, [loadUser]);
 
@@ -98,7 +105,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         data: { name: data.name, username: data.username ?? null },
       },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw toAuthError(error);
+    // Sem sessão = o projeto exige confirmação de e-mail antes do primeiro login.
+    if (!authData.session) return { needsConfirmation: true };
     if (authData.user) {
       if (data.phone) {
         await supabase
@@ -108,7 +117,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       await loadUser(authData.user.id);
     }
+    return { needsConfirmation: false };
   }, [loadUser]);
+
+  const sendPasswordReset = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    if (error) throw toAuthError(error);
+  }, []);
+
+  const verifyRecoveryCode = useCallback(
+    async (email: string, code: string) => {
+      const { error } = await supabase.auth.verifyOtp({
+        email,
+        token: code,
+        type: "recovery",
+      });
+      if (error) throw toAuthError(error);
+    },
+    [],
+  );
+
+  const updatePassword = useCallback(async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw toAuthError(error);
+  }, []);
 
   const logout = useCallback(async () => {
     await supabase.auth.signOut();
@@ -122,7 +154,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, register, logout, refreshUser }}
+      value={{
+        user,
+        isLoading,
+        login,
+        register,
+        sendPasswordReset,
+        verifyRecoveryCode,
+        updatePassword,
+        logout,
+        refreshUser,
+      }}
     >
       {children}
     </AuthContext.Provider>

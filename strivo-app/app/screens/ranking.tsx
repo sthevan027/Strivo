@@ -60,13 +60,16 @@ export default function RankingScreen() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase
-      .rpc("get_ranking", { p_limit: 20 })
-      .then(({ data, error }) => {
+    const loadRanking = async () => {
+      try {
+        const { data, error } = await supabase.rpc("get_ranking", { p_limit: 20 });
         if (error) { console.error(error); return; }
         setRanking((data ?? []).map((r: Omit<RankUser, "rank">, i: number) => ({ ...r, rank: i + 1 })));
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadRanking();
   }, []);
 
   const top3 = ranking.slice(0, 3);
