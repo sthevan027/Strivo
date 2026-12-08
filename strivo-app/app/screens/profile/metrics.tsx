@@ -141,7 +141,7 @@ const MetricsScreen = () => {
         {/* Header */}
         <View className="px-6 py-4 border-b border-gray-800">
           <View className="flex-row items-center justify-between mb-6">
-            <TouchableOpacity onPress={() => navigation.push('/screens/profile')}>
+            <TouchableOpacity onPress={() => navigation.push('/profile')}>
               <ArrowLeft size={28} color="#fff" />
             </TouchableOpacity>
             <Text className="text-white text-2xl font-bold">Métricas</Text>

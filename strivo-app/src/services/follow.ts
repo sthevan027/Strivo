@@ -24,3 +24,10 @@ export async function checkIfFollowing(myId: string, userId: string) {
     .maybeSingle();
   return !!data;
 }
+
+/** Segue ou deixa de seguir; lança erro para a tela poder desfazer a UI otimista. */
+export async function setFollowing(myId: string, userId: string, follow: boolean): Promise<void> {
+  const { error } = follow ? await followUser(myId, userId) : await unfollowUser(myId, userId);
+  // 23505 = já seguia (unique violation): o estado final é o desejado.
+  if (error && error.code !== "23505") throw error;
+}

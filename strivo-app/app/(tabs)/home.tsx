@@ -1,269 +1,375 @@
+import { FeedPost } from "@/src/components/feed/feed-post";
+import { Avatar } from "@/src/components/ui/avatar";
+import { BottomSheet } from "@/src/components/ui/bottom-sheet";
+import { Button } from "@/src/components/ui/button";
+import { SheetAction } from "@/src/components/ui/sheet-action";
+import { AppText } from "@/src/components/ui/text";
+import { useToast } from "@/src/components/ui/toast";
+import { useAuth } from "@/src/contexts/AuthContext";
 import { supabase } from "@/src/lib/supabase";
-import { useRouter } from "expo-router";
-import { Radio } from "lucide-react-native";
-import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+  deletePost,
+  getFeedPage,
+  type FeedCursor,
+  type FeedPost as FeedPostData,
+} from "@/src/services/feed";
+import { setFollowing } from "@/src/services/follow";
+import { getSignedUrls } from "@/src/services/media";
+import { getFollowingIds } from "@/src/services/profile";
+import { colors } from "@/src/theme/tokens";
+import { profileHref } from "@/src/utils/routes";
+import { useRouter } from "expo-router";
+import { Bell, ImageOff, Plus, Trash2, UserRound } from "lucide-react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// ── tipos ──────────────────────────────────────────────────────────────────
+const PAGE_SIZE = 10;
 
-interface MediaItem {
-  id: number;
-  path: string;
-  kind: "photo" | "video";
-}
-
-interface FeedPost {
-  id: number;
-  caption: string | null;
-  created_at: string;
-  author: { id: string; name: string; avatar: string | null };
-  media: MediaItem[];
-}
-
-interface TopStreamer {
-  rank: number;
+interface Creator {
   id: string;
   name: string;
   username: string | null;
   avatar: string | null;
-  post_count: number;
-  follower_count: number;
 }
-
-// ── sub-componentes ────────────────────────────────────────────────────────
-
-function TopStreamerCard({ streamer }: { streamer: TopStreamer }) {
-  const label = streamer.username ?? streamer.name;
-  return (
-    <View style={styles.streamerCard}>
-      <View style={styles.streamerAvatarWrap}>
-        <Image
-          source={{ uri: streamer.avatar ?? `https://i.pravatar.cc/150?u=${streamer.id}` }}
-          style={styles.streamerAvatar}
-        />
-        <View style={styles.rankBadge}>
-          <Text style={styles.rankBadgeText}>#{streamer.rank}</Text>
-        </View>
-      </View>
-      <Text style={styles.streamerName} numberOfLines={1}>{label}</Text>
-      <Text style={styles.streamerStat}>{streamer.follower_count} seg.</Text>
-    </View>
-  );
-}
-
-function HomeHeader({
-  topStreamers,
-  router,
-}: {
-  topStreamers: TopStreamer[] | null;
-  router: ReturnType<typeof useRouter>;
-}) {
-  return (
-    <View>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Strivo</Text>
-      </View>
-
-      <View style={styles.section}>
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Top Streamers</Text>
-          <TouchableOpacity onPress={() => router.push("/screens/ranking")}>
-            <Text style={styles.sectionLink}>Ver ranking</Text>
-          </TouchableOpacity>
-        </View>
-
-        {!topStreamers ? (
-          <ActivityIndicator color="#39FF14" style={{ marginVertical: 16 }} />
-        ) : topStreamers.length === 0 ? (
-          <Text style={styles.emptyNote}>Nenhum streamer ainda.</Text>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 8 }}
-          >
-            {topStreamers.map((s) => (
-              <TopStreamerCard key={s.id} streamer={s} />
-            ))}
-          </ScrollView>
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Lives em Destaque</Text>
-          <View style={styles.liveBadge}>
-            <Radio size={10} color="#ff3b30" />
-            <Text style={styles.liveBadgeText}>AO VIVO</Text>
-          </View>
-        </View>
-        <View style={styles.livesEmpty}>
-          <Text style={styles.livesEmptyText}>Nenhuma live ao vivo agora</Text>
-          <Text style={styles.livesEmptyHint}>Volte mais tarde!</Text>
-        </View>
-      </View>
-
-      <Text style={[styles.sectionTitle, { paddingHorizontal: 16, marginBottom: 4 }]}>
-        Feed
-      </Text>
-    </View>
-  );
-}
-
-// ── tela principal ─────────────────────────────────────────────────────────
-
-const LIMIT = 20;
 
 export default function HomeScreen() {
   const router = useRouter();
-  const [topStreamers, setTopStreamers] = useState<TopStreamer[] | null>(null);
-  const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const toast = useToast();
+  const { user } = useAuth();
+  const myId = user?.id;
+
+  const [posts, setPosts] = useState<FeedPostData[]>([]);
+  const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [following, setFollowingIds] = useState<Set<string>>(new Set());
+  const [creators, setCreators] = useState<Creator[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [refreshing, setRefreshing] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [lastPost, setLastPost] = useState<{ created_at: string; id: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [sheetPost, setSheetPost] = useState<FeedPostData | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const cursor = useRef<FeedCursor | null>(null);
+  const hasMore = useRef(true);
 
-  async function loadTopStreamers() {
-    const { data } = await supabase.rpc("get_ranking", { p_limit: 5 });
-    setTopStreamers(
-      (data ?? []).map((r: Omit<TopStreamer, "rank">, i: number) => ({ ...r, rank: i + 1 }))
-    );
-  }
-
-  async function loadFeed(reset = false) {
-    try {
-      const cursor = reset ? null : lastPost;
-      const { data, error } = await supabase.rpc("get_feed", {
-        p_limit: LIMIT + 1,
-        p_cursor_at: cursor?.created_at ?? null,
-        p_cursor_id: cursor?.id ?? null,
-      });
-      if (error) throw error;
-      const rows: FeedPost[] = data ?? [];
-      const hasNext = rows.length > LIMIT;
-      const items = hasNext ? rows.slice(0, LIMIT) : rows;
-      if (reset) {
-        setPosts(items);
-      } else {
-        setPosts((prev) => [...prev, ...items]);
-      }
-      setHasMore(hasNext);
-      if (items.length > 0) {
-        const last = items[items.length - 1];
-        setLastPost({ created_at: last.created_at, id: last.id });
-      }
-    } catch (err) {
-      console.log("Erro feed:", err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }
-
-  useEffect(() => {
-    loadTopStreamers();
-    loadFeed(true);
+  const signMedia = useCallback(async (page: FeedPostData[]) => {
+    const paths = page.flatMap((p) => p.media.map((m) => m.path));
+    if (paths.length === 0) return;
+    const urls = await getSignedUrls(paths);
+    setMediaUrls((prev) => ({ ...prev, ...urls }));
   }, []);
 
-  function onRefresh() {
-    setRefreshing(true);
-    setLastPost(null);
-    loadTopStreamers();
-    loadFeed(true);
-  }
+  /** Carrega a primeira página; lança erro para quem chamou decidir o aviso. */
+  const loadFirstPage = useCallback(async () => {
+    const [{ posts: page, next }, followingIds, ranking] = await Promise.all([
+      getFeedPage(PAGE_SIZE, null),
+      myId ? getFollowingIds(myId) : Promise.resolve(new Set<string>()),
+      supabase.rpc("get_ranking", { p_limit: 12 }),
+    ]);
+    cursor.current = next;
+    hasMore.current = !!next;
+    setPosts(page);
+    setFollowingIds(followingIds);
+    setCreators(((ranking.data ?? []) as Creator[]).filter((c) => c.id !== myId));
+    setStatus("ready");
+    signMedia(page);
+  }, [myId, signMedia]);
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.center}>
-        <ActivityIndicator color="#39FF14" size="large" />
-      </SafeAreaView>
-    );
-  }
+  const initialLoad = useCallback(() => {
+    setStatus("loading");
+    loadFirstPage().catch((err) => {
+      console.warn("Erro ao carregar o feed:", err);
+      setStatus("error");
+    });
+  }, [loadFirstPage]);
+
+  useEffect(() => {
+    initialLoad();
+  }, [initialLoad]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await loadFirstPage();
+    } catch (err) {
+      console.warn("Erro ao atualizar o feed:", err);
+      toast("Não foi possível atualizar o feed");
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore.current || !cursor.current) return;
+    setLoadingMore(true);
+    try {
+      const { posts: page, next } = await getFeedPage(PAGE_SIZE, cursor.current);
+      cursor.current = next;
+      hasMore.current = !!next;
+      setPosts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...page.filter((p) => !seen.has(p.id))];
+      });
+      signMedia(page);
+    } catch (err) {
+      console.warn("Erro ao paginar o feed:", err);
+      toast("Não foi possível carregar mais publicações");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const toggleFollow = useCallback(
+    async (authorId: string) => {
+      if (!myId) return;
+      const follow = !following.has(authorId);
+      const apply = (on: boolean) =>
+        setFollowingIds((prev) => {
+          const next = new Set(prev);
+          if (on) next.add(authorId);
+          else next.delete(authorId);
+          return next;
+        });
+
+      apply(follow);
+      try {
+        await setFollowing(myId, authorId, follow);
+      } catch {
+        apply(!follow);
+        toast(follow ? "Não foi possível seguir" : "Não foi possível deixar de seguir");
+      }
+    },
+    [following, myId, toast],
+  );
+
+  const openProfile = useCallback(
+    (authorId: string) => router.push(profileHref(authorId, myId)),
+    [router, myId],
+  );
+
+  const closeSheet = () => {
+    setSheetPost(null);
+    setConfirmDelete(false);
+  };
+
+  const removePost = async () => {
+    if (!sheetPost) return;
+    setDeleting(true);
+    try {
+      await deletePost(sheetPost.id);
+      setPosts((prev) => prev.filter((p) => p.id !== sheetPost.id));
+      closeSheet();
+      toast("Publicação excluída");
+    } catch {
+      toast("Não foi possível excluir");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <FlatList
-        data={posts}
-        keyExtractor={(item) => String(item.id)}
-        ListHeaderComponent={<HomeHeader topStreamers={topStreamers} router={router} />}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#39FF14" />
-        }
-        onEndReached={() => { if (hasMore && !loading) loadFeed(); }}
-        onEndReachedThreshold={0.3}
-        ListEmptyComponent={
-          <View style={styles.center}>
-            <Text style={styles.emptyText}>Nenhum post ainda.</Text>
-            <Text style={styles.emptySubText}>Seja o primeiro a publicar!</Text>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View style={styles.postCard}>
-            <View style={styles.postHeader}>
-              <Image
-                source={{ uri: item.author.avatar ?? "https://i.pravatar.cc/150" }}
-                style={styles.avatar}
-              />
-              <Text style={styles.authorName}>{item.author.name}</Text>
+    <SafeAreaView edges={["top"]} className="flex-1 bg-canvas">
+      <HomeHeader
+        onCreate={() => router.push("/screens/create/create-post")}
+        onNotifications={() => router.push("/screens/notifications")}
+      />
+
+      {status === "loading" ? (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color={colors.fg.muted} />
+        </View>
+      ) : status === "error" ? (
+        <View className="flex-1 items-center justify-center gap-4 px-10">
+          <AppText weight="bold" className="text-center text-[17px]">
+            Não foi possível carregar o feed
+          </AppText>
+          <AppText className="text-center text-[14px] text-fg-muted">
+            Verifique sua conexão e tente de novo.
+          </AppText>
+          <Button
+            title="Tentar de novo"
+            height={46}
+            pill
+            className="self-stretch"
+            onPress={initialLoad}
+          />
+        </View>
+      ) : (
+        <FlatList
+          data={posts}
+          keyExtractor={(p) => String(p.id)}
+          renderItem={({ item }) => (
+            <FeedPost
+              post={item}
+              mediaUrls={mediaUrls}
+              isMine={item.author_id === myId}
+              isFollowing={following.has(item.author_id)}
+              onToggleFollow={toggleFollow}
+              onOpenProfile={openProfile}
+              onMore={setSheetPost}
+            />
+          )}
+          ListHeaderComponent={
+            <CreatorsRow
+              creators={creators}
+              onCreate={() => router.push("/screens/create/create-post")}
+              onOpen={openProfile}
+            />
+          }
+          ListEmptyComponent={
+            <View className="items-center gap-2 px-10 pt-16">
+              <ImageOff size={36} color={colors.fg.subtle} strokeWidth={1.6} />
+              <AppText weight="bold" className="text-center text-[16px]">
+                Nada por aqui ainda
+              </AppText>
+              <AppText className="text-center text-[14px] text-fg-muted">
+                Siga criadores ou faça a primeira publicação.
+              </AppText>
             </View>
-            {item.media[0] ? (
-              <Image
-                source={{ uri: `https://picsum.photos/seed/${item.id}/500` }}
-                style={styles.postImage}
-                resizeMode="cover"
+          }
+          ListFooterComponent={
+            loadingMore ? <ActivityIndicator color={colors.fg.muted} className="py-6" /> : null
+          }
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.6}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.fg.muted} />
+          }
+          extraData={{ following, mediaUrls }}
+        />
+      )}
+
+      <BottomSheet visible={!!sheetPost} onClose={closeSheet}>
+        {sheetPost && !confirmDelete && (
+          <View className="pt-2">
+            <SheetAction
+              icon={UserRound}
+              label="Ver perfil"
+              onPress={() => {
+                const authorId = sheetPost.author_id;
+                closeSheet();
+                openProfile(authorId);
+              }}
+            />
+            {sheetPost.author_id === myId && (
+              <SheetAction
+                icon={Trash2}
+                label="Excluir publicação"
+                danger
+                onPress={() => setConfirmDelete(true)}
               />
-            ) : null}
-            {item.caption ? (
-              <Text style={styles.caption}>{item.caption}</Text>
-            ) : null}
+            )}
           </View>
         )}
-      />
+        {sheetPost && confirmDelete && (
+          <View className="gap-3 px-[22px] pt-4">
+            <AppText display="bold" className="text-[18px]">
+              Excluir publicação?
+            </AppText>
+            <AppText className="text-[14px] text-fg-muted">
+              Ela some do seu perfil e do feed. Não dá para desfazer.
+            </AppText>
+            <View className="mt-2 flex-row gap-3">
+              <Button title="Cancelar" variant="secondary" height={48} className="flex-1" onPress={closeSheet} />
+              <Button
+                title="Excluir"
+                variant="danger"
+                height={48}
+                className="flex-1"
+                loading={deleting}
+                onPress={removePost}
+              />
+            </View>
+          </View>
+        )}
+      </BottomSheet>
     </SafeAreaView>
   );
 }
 
-// ── estilos ────────────────────────────────────────────────────────────────
+function HomeHeader({ onCreate, onNotifications }: { onCreate: () => void; onNotifications: () => void }) {
+  return (
+    <View className="h-14 flex-row items-center justify-between pl-4 pr-[6px]">
+      <View className="flex-row items-end" accessibilityRole="header" accessibilityLabel="Strivo">
+        <AppText display className="text-[26px] tracking-[-0.5px]">
+          strivo
+        </AppText>
+        <View className="mb-[7px] ml-[3px] h-[7px] w-[7px] rounded-[2px] bg-brand" />
+      </View>
+      <View className="flex-row">
+        <Pressable
+          onPress={onCreate}
+          accessibilityRole="button"
+          accessibilityLabel="Criar"
+          className="h-11 w-11 items-center justify-center"
+        >
+          <Plus size={26} color={colors.fg.DEFAULT} strokeWidth={1.8} />
+        </Pressable>
+        <Pressable
+          onPress={onNotifications}
+          accessibilityRole="button"
+          accessibilityLabel="Notificações"
+          className="h-11 w-11 items-center justify-center"
+        >
+          <Bell size={24} color={colors.fg.DEFAULT} strokeWidth={1.8} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0F0F0F" },
-  center: { flex: 1, backgroundColor: "#0F0F0F", justifyContent: "center", alignItems: "center" },
-  header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#1a1a1a" },
-  headerTitle: { color: "#39FF14", fontSize: 22, fontWeight: "bold" },
-  section: { borderBottomWidth: 1, borderBottomColor: "#1a1a1a", paddingBottom: 12, marginTop: 4 },
-  sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingTop: 12, marginBottom: 2 },
-  sectionTitle: { color: "#fff", fontWeight: "bold", fontSize: 15 },
-  sectionLink: { color: "#39FF14", fontSize: 12 },
-  emptyNote: { color: "#555", fontSize: 13, paddingHorizontal: 16, marginTop: 8 },
-  streamerCard: { alignItems: "center", marginHorizontal: 8, width: 72 },
-  streamerAvatarWrap: { position: "relative" },
-  streamerAvatar: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: "#39FF14" },
-  rankBadge: { position: "absolute", bottom: -4, right: -4, backgroundColor: "#39FF14", borderRadius: 8, paddingHorizontal: 4, paddingVertical: 1 },
-  rankBadgeText: { color: "#000", fontSize: 9, fontWeight: "bold" },
-  streamerName: { color: "#fff", fontSize: 11, fontWeight: "600", marginTop: 6, textAlign: "center" },
-  streamerStat: { color: "#666", fontSize: 10, marginTop: 2 },
-  liveBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
-  liveBadgeText: { color: "#ff3b30", fontSize: 10, fontWeight: "bold" },
-  livesEmpty: { marginHorizontal: 16, marginTop: 8, backgroundColor: "#1a1a1a", borderRadius: 12, paddingVertical: 20, alignItems: "center" },
-  livesEmptyText: { color: "#555", fontSize: 13, fontWeight: "600" },
-  livesEmptyHint: { color: "#333", fontSize: 11, marginTop: 4 },
-  emptyText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
-  emptySubText: { color: "#666", fontSize: 13, marginTop: 4 },
-  postCard: { marginBottom: 16, borderBottomWidth: 1, borderBottomColor: "#1a1a1a" },
-  postHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 10 },
-  avatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
-  authorName: { color: "#fff", fontWeight: "bold" },
-  postImage: { width: "100%", aspectRatio: 1 },
-  caption: { color: "#ddd", paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
-});
+/** Faixa do topo: atalho para publicar + criadores em destaque (ranking). */
+function CreatorsRow({
+  creators,
+  onCreate,
+  onOpen,
+}: {
+  creators: Creator[];
+  onCreate: () => void;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <View className="mb-2 border-b border-line">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 6, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 14 }}
+      >
+        <Pressable
+          onPress={onCreate}
+          accessibilityRole="button"
+          accessibilityLabel="Nova publicação"
+          className="w-[72px] items-center gap-[7px]"
+        >
+          <View
+            className="h-16 w-16 items-center justify-center rounded-full bg-surface"
+            style={{ borderWidth: 2, borderStyle: "dashed", borderColor: "#8A929B" }}
+          >
+            <Plus size={30} color={colors.fg.DEFAULT} strokeWidth={2.2} />
+          </View>
+          <AppText className="text-[11px]" numberOfLines={1}>
+            Publicar
+          </AppText>
+        </Pressable>
+
+        {creators.map((c) => {
+          const handle = c.username ?? c.name;
+          return (
+            <Pressable
+              key={c.id}
+              onPress={() => onOpen(c.id)}
+              accessibilityRole="link"
+              accessibilityLabel={`Perfil de ${handle}`}
+              className="w-[72px] items-center gap-[7px]"
+            >
+              <Avatar id={c.id} label={handle} uri={c.avatar} size={64} ring={colors.line.strong} />
+              <AppText className="max-w-[68px] text-[11px]" numberOfLines={1}>
+                {handle}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
