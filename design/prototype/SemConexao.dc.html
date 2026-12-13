@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Strivo — Sem conexão</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0C1014}
+a{text-decoration:none;color:inherit}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#0C1014;color:#F5F5F5;font-family:Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;position:relative"><header style="height:56px;flex:none;display:flex;align-items:center;padding:0 4px"><a href="Main.dc.html" aria-label="Voltar" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:#F5F5F5"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F5F5F5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a></header><main style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 36px 80px;text-align:center"><span style="width:84px;height:84px;border-radius:50%;background:#171D23;display:flex;align-items:center;justify-content:center;margin-bottom:6px"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#8A9199" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 4-2.5M22 8.8a15 15 0 0 0-8.5-3.7M5 12.9a10 10 0 0 1 3.5-2M19 12.9a10 10 0 0 0-4-2.5M8.5 16.4a5 5 0 0 1 7 0"/><path d="M12 20h.01"/><path d="M3 3l18 18"/></svg></span><div style="font-size:20px;font-weight:800;font-family:Sora,sans-serif">Sem conexão</div><div style="font-size:14px;color:#A8AFB6;line-height:1.5">Verifique sua internet e tente de novo. Seus rascunhos continuam salvos.</div><button onClick="{{ retry }}" style="margin-top:10px;height:48px;padding:0 32px;border-radius:24px;border:0;background:#F5F5F5;color:#0C1014;font-weight:700;font-size:15px;min-width:200px">{{ rLabel }}</button><a href="Rascunhos.dc.html" style="margin-top:2px;height:44px;display:flex;align-items:center;color:#3E8BFF;font-weight:700;font-size:14px">Ver rascunhos salvos</a></main><sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:0;right:0;bottom:100px;z-index:90;display:flex;justify-content:center;pointer-events:none"><div style="background:#F5F5F5;color:#0C1014;padding:11px 18px;border-radius:12px;font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.5)">{{ toastMsg }}</div></div></sc-if></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+constructor(p){super(p);this.state=Object.assign({sheet:null,toast:'',rr:-1,rdone:false,repWho:''},{busy:false});}
+openS(k){this.setState({sheet:k});}
+closeS(){this.setState({sheet:null,rr:-1,rdone:false});}
+toast(m){this.setState({toast:m});clearTimeout(this._tt);this._tt=setTimeout(()=>this.setState({toast:''}),1800);}
+act(m){this.setState({sheet:null});this.toast(m);}
+componentWillUnmount(){clearTimeout(this._r);}
+renderVals(){const s=this.state;const AVC=['#7A3A2A','#34437A','#6E3454','#6E5226','#276060','#523470'];const TGJ=['radial-gradient(circle at 70% 30%,#d9653b 0,transparent 60%),linear-gradient(150deg,#3a1c14,#120a08)','linear-gradient(150deg,#2a4a5a,#0d151a)','linear-gradient(150deg,#3a1d5a,#120d1a)','linear-gradient(150deg,#5a3a1d,#1a120d)','linear-gradient(150deg,#1d3a5a,#0d121a)','linear-gradient(150deg,#4a5a1d,#141a0d)'];const o={close:()=>this.closeS(),hasToast:!!s.toast,toastMsg:s.toast};
+o.rLabel=s.busy?'Tentando...':'Tentar novamente';o.retry=()=>{if(s.busy)return;this.setState({busy:true});clearTimeout(this._r);this._r=setTimeout(()=>{this.setState({busy:false});this.toast('Ainda sem conexão. Tente de novo em instantes.');},1400);};
+return o;}
+}
+</script>
+</body>
+</html>

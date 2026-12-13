@@ -1,8 +1,11 @@
+import { BottomSheet } from '@/src/components/ui/BottomSheet';
+import { Button } from '@/src/components/ui/Button';
 import { useAuth } from '@/src/contexts/AuthContext';
-import { colors, displayFont, radii } from '@/src/theme/strivo';
+import { useFeedback } from '@/src/contexts/FeedbackContext';
+import { colors, displayFont, fonts, radii } from '@/src/theme/strivo';
 import { useRouter } from 'expo-router';
 import { Archive, ArrowLeft, Ban, Briefcase, CheckCircle, ChevronRight, Database, Download, Expand, Eye, FileQuestion, Image as ImageIcon, MessageCircle, MessageSquare, Monitor, Palette, Share2, Zap } from 'lucide-react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -36,13 +39,21 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 export default function Configuration() {
   const router = useRouter();
   const { user, logout } = useAuth();
+  const { toast } = useFeedback();
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
+    setLoggingOut(true);
     try {
       await logout();
+      setLogoutOpen(false);
       router.replace('/login');
     } catch (err) {
       console.log('Erro ao sair:', err);
+      toast('Não foi possível sair. Tente de novo.');
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -163,10 +174,23 @@ export default function Configuration() {
           />
         </Section>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
+        <TouchableOpacity style={styles.logoutButton} onPress={() => setLogoutOpen(true)}>
           <Text style={styles.logoutText}>Sair da conta</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <BottomSheet
+        visible={logoutOpen}
+        onClose={() => setLogoutOpen(false)}
+        title="Sair da conta"
+        scrollable={false}
+      >
+        <View style={styles.sheetBody}>
+          <Text style={styles.sheetText}>Tem certeza de que quer sair do Strivo?</Text>
+          <Button label="Sair" variant="danger" loading={loggingOut} onPress={handleLogout} />
+          <Button label="Cancelar" variant="secondary" onPress={() => setLogoutOpen(false)} />
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -192,4 +216,7 @@ const styles = StyleSheet.create({
 
   logoutButton: { marginHorizontal: 18, marginTop: 26, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, paddingVertical: 14, alignItems: "center" },
   logoutText: { fontSize: 13.5, fontWeight: "700", color: colors.danger },
+
+  sheetBody: { paddingHorizontal: 20, gap: 10 },
+  sheetText: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textMuted, marginBottom: 8 },
 });

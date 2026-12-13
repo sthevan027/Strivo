@@ -1,0 +1,388 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Abertura.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Abertura",
+      "w": 390,
+      "x": 0,
+      "y": 1928
+    },
+    "Apelacoes.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Denúncias e apelações",
+      "w": 390,
+      "x": 5640,
+      "y": 2892
+    },
+    "Cadastro.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Cadastro",
+      "w": 390,
+      "x": 940,
+      "y": 1928
+    },
+    "Config.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Configurações",
+      "w": 390,
+      "x": 1880,
+      "y": 2892
+    },
+    "ContaProfissional.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Conta profissional",
+      "w": 390,
+      "x": 2820,
+      "y": 964
+    },
+    "ConteudoIndisponivel.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Conteúdo indisponível",
+      "w": 390,
+      "x": 940,
+      "y": 3856
+    },
+    "Criar.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Criar — câmera",
+      "w": 390,
+      "x": 470,
+      "y": 2892
+    },
+    "EditarPerfil.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Editar perfil",
+      "w": 390,
+      "x": 1410,
+      "y": 964
+    },
+    "InicioFeed.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Início — versão com posts (anterior)",
+      "w": 390,
+      "x": 470,
+      "y": 4966
+    },
+    "Interesses.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Interesses",
+      "w": 390,
+      "x": 1410,
+      "y": 1928
+    },
+    "LiveAssistir.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Assistindo live (vertical)",
+      "w": 390,
+      "x": 0,
+      "y": 2892
+    },
+    "LiveAssistirH.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Assistindo live de jogo (em pé, com chat)",
+      "w": 390,
+      "x": 3750,
+      "y": 4966
+    },
+    "LiveEncerrada.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Live encerrada",
+      "w": 390,
+      "x": 470,
+      "y": 3856
+    },
+    "LiveHorizontal.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Assistindo live (tela cheia — gire o celular)",
+      "w": 390,
+      "x": 1880,
+      "y": 4966
+    },
+    "LiveModerador.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Assistindo live como moderador (vertical)",
+      "w": 390,
+      "x": 1410,
+      "y": 4966
+    },
+    "LiveStudio.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Strivo LIVE Studio (por Configurações)",
+      "w": 390,
+      "x": 4700,
+      "y": 2892
+    },
+    "LiveTransmitir.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Live — transmitindo (vertical)",
+      "w": 390,
+      "x": 3760,
+      "y": 2892
+    },
+    "LiveTransmitirH.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Live — transmitindo (tela cheia — gire o celular)",
+      "w": 390,
+      "x": 2800,
+      "y": 4966
+    },
+    "Lives.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Lives",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Login.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Entrar",
+      "w": 390,
+      "x": 470,
+      "y": 1928
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Início",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Mensagens.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Conversas",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Notificacoes.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Notificações",
+      "w": 390,
+      "x": 1410,
+      "y": 2892
+    },
+    "NovaPublicacao.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Nova publicação",
+      "w": 390,
+      "x": 940,
+      "y": 2892
+    },
+    "Perfil.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Perfil",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "PerfilOutro.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Perfil de outra pessoa",
+      "w": 390,
+      "x": 2350,
+      "y": 2892
+    },
+    "Pesquisa.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Pesquisar",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Publicacao.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Publicação (detalhe)",
+      "w": 390,
+      "x": 940,
+      "y": 964
+    },
+    "Rascunhos.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Rascunhos",
+      "w": 390,
+      "x": 2820,
+      "y": 2892
+    },
+    "Recuperar.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Recuperar senha",
+      "w": 390,
+      "x": 2350,
+      "y": 1928
+    },
+    "Seguidores.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Seguidores",
+      "w": 390,
+      "x": 1880,
+      "y": 964
+    },
+    "SemConexao.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sem conexão",
+      "w": 390,
+      "x": 0,
+      "y": 3856
+    },
+    "Story.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Story",
+      "w": 390,
+      "x": 470,
+      "y": 964
+    },
+    "Studio.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Strivo Studio",
+      "w": 390,
+      "x": 4230,
+      "y": 2892
+    },
+    "StudioAoVivo.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Strivo LIVE Studio (por Ir ao vivo)",
+      "w": 390,
+      "x": 3290,
+      "y": 2892
+    },
+    "VideoDetalhe.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Vídeo aberto no feed (com voltar)",
+      "w": 390,
+      "x": 940,
+      "y": 4966
+    },
+    "Videos.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Vídeos",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-25T22:20:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "row_1928": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Entrada e cadastro",
+      "x": 0,
+      "y": 1818
+    },
+    "row_2892": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Ao vivo, criar e conta",
+      "x": 0,
+      "y": 2782
+    },
+    "row_3856": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Erros e estados vazios",
+      "x": 0,
+      "y": 3746
+    },
+    "row_4966": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Início anterior, vídeo aberto fora da aba Vídeos e live como moderador e horizontal",
+      "x": 0,
+      "y": 4856
+    },
+    "titulo": {
+      "kind": "title1",
+      "maxW": 2740,
+      "text": "Strivo — Início, Pesquisar, Lives, Vídeos, Conversas e Perfil",
+      "x": 0,
+      "y": -260
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Pesquisa.dc.html",
+    "Lives.dc.html",
+    "Videos.dc.html",
+    "Mensagens.dc.html",
+    "Perfil.dc.html",
+    "Abertura.dc.html",
+    "Login.dc.html",
+    "Cadastro.dc.html",
+    "Interesses.dc.html",
+    "LiveAssistir.dc.html",
+    "Criar.dc.html",
+    "NovaPublicacao.dc.html",
+    "Notificacoes.dc.html",
+    "Config.dc.html",
+    "PerfilOutro.dc.html",
+    "Recuperar.dc.html",
+    "Story.dc.html",
+    "Publicacao.dc.html",
+    "EditarPerfil.dc.html",
+    "Seguidores.dc.html",
+    "Studio.dc.html",
+    "LiveStudio.dc.html",
+    "StudioAoVivo.dc.html",
+    "Apelacoes.dc.html",
+    "ContaProfissional.dc.html",
+    "SemConexao.dc.html",
+    "LiveEncerrada.dc.html",
+    "ConteudoIndisponivel.dc.html",
+    "InicioFeed.dc.html",
+    "VideoDetalhe.dc.html",
+    "LiveModerador.dc.html",
+    "LiveAssistirH.dc.html",
+    "LiveHorizontal.dc.html",
+    "LiveTransmitirH.dc.html",
+    "Rascunhos.dc.html",
+    "LiveTransmitir.dc.html"
+  ],
+  "pages": [],
+  "title": "Strivo — Design do App"
+}

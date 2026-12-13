@@ -151,12 +151,12 @@ const MetricsScreen = () => {
           {/* Cards de Resumo */}
           <View className="flex-row justify-between mb-4">
             <View className="flex-1 bg-[#1a1a1a] rounded-xl p-4 mr-2">
-              <Eye size={20} color="#00FF40" className="mb-2" />
+              <Eye size={20} color="#F5F5F5" className="mb-2" />
               <Text className="text-white text-xl font-bold">{formatNumber(totalViews)}</Text>
               <Text className="text-gray-400 text-xs">Visualizações</Text>
             </View>
             <View className="flex-1 bg-[#1a1a1a] rounded-xl p-4 ml-2">
-              <TrendingUp size={20} color="#00FF40" className="mb-2" />
+              <TrendingUp size={20} color="#F5F5F5" className="mb-2" />
               <Text className="text-white text-xl font-bold">{avgEngagement}%</Text>
               <Text className="text-gray-400 text-xs">Engajamento</Text>
             </View>
@@ -164,12 +164,12 @@ const MetricsScreen = () => {
 
           <View className="flex-row justify-between">
             <View className="flex-1 bg-[#1a1a1a] rounded-xl p-4 mr-2">
-              <Heart size={20} color="#00FF40" className="mb-2" />
+              <Heart size={20} color="#F5F5F5" className="mb-2" />
               <Text className="text-white text-xl font-bold">{formatNumber(totalLikes)}</Text>
               <Text className="text-gray-400 text-xs">Curtidas</Text>
             </View>
             <View className="flex-1 bg-[#1a1a1a] rounded-xl p-4 ml-2">
-              <MessageCircle size={20} color="#00FF40" className="mb-2" />
+              <MessageCircle size={20} color="#F5F5F5" className="mb-2" />
               <Text className="text-white text-xl font-bold">{formatNumber(totalComments)}</Text>
               <Text className="text-gray-400 text-xs">Comentários</Text>
             </View>
@@ -214,7 +214,7 @@ const MetricsScreen = () => {
 
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center">
-                        <Eye size={16} color="#00FF40" />
+                        <Eye size={16} color="#F5F5F5" />
                         <Text className="text-white font-bold ml-1">{formatNumber(item.views)}</Text>
                       </View>
                       <View className="flex-row items-center">
@@ -279,7 +279,7 @@ const MetricsScreen = () => {
                         
                         <View className="flex-row justify-between items-center mb-4 pb-4 border-b border-gray-800">
                           <View className="flex-row items-center">
-                            <Eye size={24} color="#00FF40" />
+                            <Eye size={24} color="#F5F5F5" />
                             <Text className="text-gray-400 ml-3">Visualizações</Text>
                           </View>
                           <View className="items-end">
@@ -306,7 +306,7 @@ const MetricsScreen = () => {
 
                         <View className="flex-row justify-between items-center">
                           <View className="flex-row items-center">
-                            <Share2 size={24} color="#00FF40" />
+                            <Share2 size={24} color="#F5F5F5" />
                             <Text className="text-gray-400 ml-3">Compartilhamentos</Text>
                           </View>
                           <Text className="text-white font-bold text-xl">{formatNumber(selectedContent.shares)}</Text>
@@ -317,7 +317,7 @@ const MetricsScreen = () => {
                       <View className="bg-[#1a1a1a] rounded-xl p-4">
                         <Text className="text-white font-bold text-lg mb-3">Taxa de Engajamento</Text>
                         <View className="items-center">
-                          <Text className="text-[#00FF40] font-bold text-4xl mb-2">{selectedContent.engagement}%</Text>
+                          <Text className="text-[#F5F5F5] font-bold text-4xl mb-2">{selectedContent.engagement}%</Text>
                           <Text className="text-gray-400 text-sm">Acima da média da sua conta</Text>
                         </View>
                       </View>

@@ -1,850 +1,358 @@
+import { CommentsSheet } from "@/src/components/strivo/CommentsSheet";
+import { VideoItem, VideoSlide } from "@/src/components/strivo/VideoSlide";
+import { BottomSheet } from "@/src/components/ui/BottomSheet";
+import { Button } from "@/src/components/ui/Button";
+import { useAuth } from "@/src/contexts/AuthContext";
+import { useFeedback } from "@/src/contexts/FeedbackContext";
+import { followUser, unfollowUser } from "@/src/services/follow";
+import { fetchPostStats, PostStats, setLiked } from "@/src/services/posts";
+import { signMediaPaths } from "@/src/lib/media";
+import { supabase } from "@/src/lib/supabase";
+import { colors, displayFont, fonts, radii } from "@/src/theme/strivo";
+import * as Clipboard from "expo-clipboard";
+import * as Linking from "expo-linking";
+import { useRouter } from "expo-router";
+import { EyeOff, Flag, Link2, Search, Share2, Video } from "lucide-react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Camera,
-  Heart,
-  MessageCircle,
-  MoreVertical,
-  Share2,
-  ThumbsDown,
-  Volume2,
-  VolumeX,
-  X
-} from 'lucide-react-native';
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Dimensions,
+  ActivityIndicator,
   FlatList,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
+  LayoutChangeEvent,
+  Pressable,
+  Share,
+  StyleSheet,
   Text,
-  TextInput,
-  TouchableOpacity,
-  View
-} from 'react-native';
+  View,
+  ViewToken,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import ReelsOptions from '@/src/components/reel-options';
-import ShareModal from '@/src/components/share-modal';
-import { recentContacts } from '@/src/utils/contact-mock';
-import { ResizeMode, Video } from 'expo-av';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+// Aba Vídeos — protótipo: design/prototype/Videos.dc.html
+// Vídeos em tela cheia, um por vez, com as abas "Para você" e "Seguindo".
 
-
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-
-interface Comment {
-  id: string;
-  user: {
-    name: string;
-    avatar: string;
-  };
-  text: string;
-  image?: string;
-  likes: number;
-  dislikes: number;
-  timeAgo: string;
-  replies?: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-  likedByCreator?: boolean;
+interface FeedPost {
+  id: number;
+  caption: string | null;
+  author: { id: string; name: string; avatar: string | null };
+  media: { id: number; path: string; kind: "photo" | "video" }[];
 }
 
-interface Klip {
-  id: string;
-  user: {
-    name: string;
-    username: string;
-    avatar: string;
-  };
-  videoUrl: string;
-  thumbnail: string;
-  likes: number;
-  comments: number;
-  shares: number;
-  description: string;
-  isLiked?: boolean;
-  isFollowing?: boolean;
-}
+type Tab = "forYou" | "following";
+type Sheet = null | "comments" | "share" | "more";
 
-const KlipsScreen = () => {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const videoRefs = useRef<(Video | null)[]>([]);
-  const [showComments, setShowComments] = useState(false);
-  const [showShare, setShowShare] = useState(false);
-  const [commentText, setCommentText] = useState('');
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [isCommentInputFocused, setIsCommentInputFocused] = useState(false);
-  const [reelsOptionsVisible, setReelsOptionsVisible] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
-  const [showMuteIcon, setShowMuteIcon] = useState(false);
-  const muteIconTimeout = useRef<NodeJS.Timeout | null>(null);
-  const muteIconOpacity = useRef(new Animated.Value(0)).current;
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  const [klips, setKlips] = useState<Klip[]>([
-    {
-      id: '1',
-      user: {
-        name: 'Enrico Delafio',
-        username: 'enrico.delafio',
-        avatar: 'https://i.pravatar.cc/150?img=12',
-      },
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-      thumbnail: 'https://i.pravatar.cc/400?img=12',
-      likes: 53200,
-      comments: 307,
-      shares: 5848,
-      description: 'Se você fizer isso pode ter certeza que vai dar certo! 🔥',
-      isLiked: false,
-      isFollowing: false,
-    },
-    {
-      id: '2',
-      user: {
-        name: 'Maria Silva',
-        username: 'maria.silva',
-        avatar: 'https://i.pravatar.cc/150?img=5',
-      },
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-      thumbnail: 'https://i.pravatar.cc/400?img=5',
-      likes: 42100,
-      comments: 189,
-      shares: 3421,
-      description: 'Momento incrível capturado em câmera lenta! 🎥✨',
-      isLiked: false,
-      isFollowing: false,
-    },
-    {
-      id: '3',
-      user: {
-        name: 'João Pedro',
-        username: 'joao.pedro',
-        avatar: 'https://i.pravatar.cc/150?img=8',
-      },
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
-      thumbnail: 'https://i.pravatar.cc/400?img=8',
-      likes: 67800,
-      comments: 521,
-      shares: 7234,
-      description: 'Essa é a melhor dica que você vai ver hoje! 💡',
-      isLiked: false,
-      isFollowing: false,
-    },
-  ]);
-
-  const [comments, setComments] = useState<Comment[]>([
-    {
-      id: '1',
-      user: {
-        name: 'Gabriel',
-        avatar: 'https://i.pravatar.cc/150?img=1',
-      },
-      text: 'tadinha da Índia🇮🇳\nkkkkkkkkkkkkkkkkkkkk',
-      likes: 412,
-      dislikes: 5,
-      timeAgo: '3d',
-      replies: 4,
-      isLiked: false,
-      isDisliked: false,
-      likedByCreator: true,
-    },
-    {
-      id: '2',
-      user: {
-        name: 'moreira44',
-        avatar: 'https://i.pravatar.cc/150?img=3',
-      },
-      text: 'namoral que ainda jogam isso',
-      likes: 519,
-      dislikes: 23,
-      timeAgo: '3d',
-      isLiked: false,
-      isDisliked: false,
-      likedByCreator: false,
-    },
-    {
-      id: '3',
-      user: {
-        name: 'Tropa da Bélgica',
-        avatar: 'https://i.pravatar.cc/150?img=7',
-      },
-      text: '800 players diários',
-      likes: 12,
-      dislikes: 2,
-      timeAgo: '2d',
-      replies: 2,
-      isLiked: false,
-      isDisliked: false,
-      likedByCreator: false,
-    },
-    {
-      id: '4',
-      user: {
-        name: 'Ana Costa',
-        avatar: 'https://i.pravatar.cc/150?img=9',
-      },
-      text: 'Muito bom! Adorei o conteúdo 😍',
-      image: 'https://picsum.photos/400/300',
-      likes: 234,
-      dislikes: 3,
-      timeAgo: '1d',
-      isLiked: false,
-      isDisliked: false,
-      likedByCreator: false,
-    },
-  ]);
-
-
-  const activeKlip = klips[currentIndex];
-
-  const toggleMute = () => {
-    setIsMuted(!isMuted);
-    setShowMuteIcon(true);
-
-    // Anima a entrada do ícone
-    Animated.sequence([
-      Animated.timing(muteIconOpacity, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.delay(800),
-      Animated.timing(muteIconOpacity, {
-        toValue: 0,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      setShowMuteIcon(false);
-    });
-
-    // Limpa timeout anterior se existir
-    if (muteIconTimeout.current) {
-      clearTimeout(muteIconTimeout.current);
-    }
-  };
-
-  const toggleLike = () => {
-    setKlips(
-      klips.map((klip, index) =>
-        index === currentIndex
-          ? {
-              ...klip,
-              isLiked: !klip.isLiked,
-              likes: klip.isLiked ? klip.likes - 1 : klip.likes + 1,
-            }
-          : klip
-      )
-    );
-  };
-
-  const toggleFollow = () => {
-    setKlips(
-      klips.map((klip, index) =>
-        index === currentIndex
-          ? { ...klip, isFollowing: !klip.isFollowing }
-          : klip
-      )
-    );
-  };
-
-  const toggleCommentLike = (commentId: string) => {
-    setComments(
-      comments.map((comment) =>
-        comment.id === commentId
-          ? {
-              ...comment,
-              isLiked: !comment.isLiked,
-              isDisliked: false,
-              likes: comment.isLiked ? comment.likes - 1 : comment.likes + 1,
-              dislikes: comment.isDisliked ? comment.dislikes - 1 : comment.dislikes,
-            }
-          : comment
-      )
-    );
-  };
-
-  const toggleCommentDislike = (commentId: string) => {
-    setComments(
-      comments.map((comment) =>
-        comment.id === commentId
-          ? {
-              ...comment,
-              isDisliked: !comment.isDisliked,
-              isLiked: false,
-              dislikes: comment.isDisliked ? comment.dislikes - 1 : comment.dislikes + 1,
-              likes: comment.isLiked ? comment.likes - 1 : comment.likes,
-            }
-          : comment
-      )
-    );
-  };
-
-  const handleAddComment = () => {
-    if (commentText.trim() || selectedImage) {
-      const newComment: Comment = {
-        id: String(comments.length + 1),
-        user: {
-          name: 'Você',
-          avatar: 'https://i.pravatar.cc/150?img=20',
-        },
-        text: commentText,
-        image: selectedImage || undefined,
-        likes: 0,
-        dislikes: 0,
-        timeAgo: 'agora',
-        isLiked: false,
-        isDisliked: false,
-        likedByCreator: false,
-      };
-      setComments([newComment, ...comments]);
-      setCommentText('');
-      setSelectedImage(null);
-      
-      setKlips(
-        klips.map((klip, index) =>
-          index === currentIndex
-            ? { ...klip, comments: klip.comments + 1 }
-            : klip
-        )
-      );
-    }
-  };
-
-  const formatNumber = (num: number): string => {
-    if (num >= 1000000) {
-      return `${(num / 1000000).toFixed(1)}M`;
-    }
-    if (num >= 1000) {
-      return `${(num / 1000).toFixed(1)}mil`;
-    }
-    return num.toString();
-  };
-
-  const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
-    if (viewableItems.length > 0) {
-      setCurrentIndex(viewableItems[0].index || 0);
-    }
-  }).current;
+export default function VideosScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { toast } = useFeedback();
+  const [tab, setTab] = useState<Tab>("forYou");
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const [stats, setStats] = useState<Record<number, PostStats>>({});
+  const [loading, setLoading] = useState(true);
+  const [height, setHeight] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [sheet, setSheet] = useState<Sheet>(null);
 
   useEffect(() => {
-  const showSub = Keyboard.addListener("keyboardDidShow", (e) => {
-    setKeyboardHeight(e.endCoordinates.height);
-  });
-  const hideSub = Keyboard.addListener("keyboardDidHide", () => {
-    setKeyboardHeight(0);
-  });
+    const load = async () => {
+      try {
+        const [{ data: feed }, follows] = await Promise.all([
+          supabase.rpc("get_feed", { p_limit: 50, p_cursor_at: null, p_cursor_id: null }),
+          user
+            ? supabase.from("follows").select("following_id").eq("follower_id", user.id)
+            : Promise.resolve({ data: [] as { following_id: string }[] }),
+        ]);
+        const withVideo = ((feed ?? []) as FeedPost[]).flatMap((p) => {
+          const video = p.media.find((m) => m.kind === "video");
+          return video ? [{ post: p, path: video.path }] : [];
+        });
+        const urls = await signMediaPaths(withVideo.map((v) => v.path));
+        const items: VideoItem[] = withVideo
+          .filter((v) => urls[v.path])
+          .map(({ post, path }) => ({ id: post.id, url: urls[path], caption: post.caption, author: post.author }));
+        setVideos(items);
+        setStats(await fetchPostStats(items.map((v) => v.id)));
+        setFollowingIds(new Set((follows.data ?? []).map((f) => f.following_id)));
+      } catch (err) {
+        console.log("Erro vídeos:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, [user]);
 
-  return () => {
-    showSub.remove();
-    hideSub.remove();
-  };
-}, []);
-
-
-  const viewabilityConfig = useRef({
-    itemVisiblePercentThreshold: 50,
-  }).current;
-
-  const renderComment = ({ item }: { item: Comment }) => (
-    <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-      <View style={{ flexDirection: 'row' }}>
-        <Image
-          source={{ uri: item.user.avatar }}
-          style={{ width: 40, height: 40, borderRadius: 20, marginRight: 12 }}
-        />
-        <View style={{ flex: 1 }}>
-          {/* Nome e tempo */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-            <Text style={{ color: 'white', fontWeight: '600', fontSize: 13 }}>
-              {item.user.name}
-            </Text>
-            <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#6B7280', marginHorizontal: 6 }} />
-            <Text style={{ color: '#9CA3AF', fontSize: 12 }}>
-              {item.timeAgo}
-            </Text>
-          </View>
-
-          {/* Texto do comentário */}
-          <Text style={{ color: 'white', fontSize: 14, marginBottom: 8, lineHeight: 20 }}>
-            {item.text}
-          </Text>
-
-          {/* Imagem do comentário (se tiver) */}
-          {item.image && (
-            <Image
-              source={{ uri: item.image }}
-              style={{ 
-                width: '100%', 
-                height: 200, 
-                borderRadius: 8,
-                marginBottom: 8 
-              }}
-              resizeMode="cover"
-            />
-          )}
-
-          {/* Botões de ação */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
-            {/* Like */}
-            <TouchableOpacity
-              onPress={() => toggleCommentLike(item.id)}
-              style={{ flexDirection: 'row', alignItems: 'center', marginRight: 16 }}
-            >
-              <Heart
-                size={14}
-                color={item.isLiked ? '#00FF40' : '#9CA3AF'}
-                fill={item.isLiked ? '#00FF40' : 'none'}
-                strokeWidth={2}
-              />
-              {item.likes > 0 && (
-                <Text style={{ color: '#9CA3AF', fontSize: 12, marginLeft: 6 }}>
-                  {item.likes}
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            {/* Dislike */}
-            <TouchableOpacity
-              onPress={() => toggleCommentDislike(item.id)}
-              style={{ marginRight: 16 }}
-            >
-              <ThumbsDown
-                size={14}
-                color={item.isDisliked ? '#00FF40' : '#9CA3AF'}
-                fill={item.isDisliked ? '#00FF40' : 'none'}
-                strokeWidth={2}
-              />
-            </TouchableOpacity>
-
-            {/* Responder */}
-            <TouchableOpacity style={{ marginRight: 8 }}>
-              <Text style={{ color: '#9CA3AF', fontSize: 12, fontWeight: '600' }}>
-                Responder
-              </Text>
-            </TouchableOpacity>
-
-            {/* Curtido pelo criador */}
-            {item.likedByCreator && (
-              <>
-                <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#6B7280', marginHorizontal: 8 }} />
-                <Heart size={12} color="#00FF40" fill="#00FF40" />
-                <Text style={{ color: '#9CA3AF', fontSize: 11, marginLeft: 4 }}>
-                  Curtido pelo criador
-                </Text>
-              </>
-            )}
-          </View>
-
-          {/* Ver respostas */}
-          {item.replies && item.replies > 0 && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-              <View style={{ width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#6B7280', marginRight: 8 }} />
-              <TouchableOpacity>
-                <Text style={{ color: '#4B9EFF', fontSize: 12, fontWeight: '600' }}>
-                  Exibir {item.replies} {item.replies === 1 ? 'resposta' : 'respostas'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </View>
-      </View>
-    </View>
+  const list = useMemo(
+    () =>
+      videos.filter(
+        (v) => !hidden.has(v.id) && (tab === "forYou" || followingIds.has(v.author.id)),
+      ),
+    [videos, hidden, tab, followingIds],
   );
+  const current = list[activeIndex];
 
-  const renderKlip = ({ item, index }: { item: Klip; index: number }) => (
-    <View style={{ height: SCREEN_HEIGHT, width: '100%', backgroundColor: 'black' }}>
-      <TouchableOpacity 
-        activeOpacity={1} 
-        onPress={toggleMute}
-        style={{ width: '100%', height: '100%' }}
-      >
-        <Video
-          ref={(ref) => (videoRefs.current[index] = ref)}
-          source={{ uri: item.videoUrl }}
-          style={{ width: '100%', height: '100%' }}
-          resizeMode={ResizeMode.COVER}
-          shouldPlay={index === currentIndex}
-          isLooping
-          isMuted={isMuted}
-        />
-      </TouchableOpacity>
+  // A FlatList exige que a configuração de visibilidade nunca mude depois de
+  // montada. useState com inicializador garante a mesma referência sempre
+  // (useCallback não basta com o React Compiler ligado).
+  const [viewabilityPairs] = useState(() => [
+    {
+      viewabilityConfig: { itemVisiblePercentThreshold: 60 },
+      onViewableItemsChanged: ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+        const first = viewableItems[0];
+        if (first?.index != null) setActiveIndex(first.index);
+      },
+    },
+  ]);
 
-      {/* Mute Icon */}
-      {showMuteIcon && (
-        <Animated.View
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: [
-              { translateX: -40 },
-              { translateY: -40 },
-            ],
-            opacity: muteIconOpacity,
-          }}
-        >
-          <View
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: 40,
-              backgroundColor: 'rgba(0, 0, 0, 0.6)',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {isMuted ? (
-              <VolumeX size={40} color="#fff" strokeWidth={2} />
-            ) : (
-              <Volume2 size={40} color="#fff" strokeWidth={2} />
-            )}
-          </View>
-        </Animated.View>
-      )}
+  // Curtida otimista: atualiza na hora e desfaz se o banco recusar.
+  async function toggleLike(id: number) {
+    if (!user) {
+      toast("Entre na sua conta para curtir");
+      return;
+    }
+    const before = stats[id] ?? { likeCount: 0, commentCount: 0, likedByMe: false };
+    const liked = !before.likedByMe;
+    setStats((s) => ({ ...s, [id]: { ...before, likedByMe: liked, likeCount: Math.max(0, before.likeCount + (liked ? 1 : -1)) } }));
+    try {
+      await setLiked(id, user.id, liked);
+    } catch {
+      setStats((s) => ({ ...s, [id]: before }));
+      toast("Não foi possível curtir. Tente de novo.");
+    }
+  }
 
-      {/* Top Bar */}
-      <View
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingHorizontal: 16,
-          paddingTop: 50,
-          paddingBottom: 16,
-        }}
-      >
-        <Text style={{ color: 'white', fontSize: 20, fontWeight: 'bold' }}>Klips</Text>
-        <TouchableOpacity onPress={() => setReelsOptionsVisible(true)}>
-          <MoreVertical size={24} color="#fff" />
-        </TouchableOpacity>
-      </View>
+  const onCommentCount = useCallback((postId: number, count: number) => {
+    setStats((s) => ({ ...s, [postId]: { ...(s[postId] ?? { likeCount: 0, likedByMe: false }), commentCount: count } }));
+  }, []);
 
-      {/* Right Side Actions */}
-      <View
-        style={{
-          position: 'absolute',
-          right: 12,
-          bottom: 180,
-          alignItems: 'center',
-        }}
-      >
-        {/* User Avatar + Follow */}
-        <View style={{ alignItems: 'center', marginBottom: 24 }}>
-          {/* Gradiente envolvendo a imagem */}
-          <LinearGradient
-            colors={['#16a34a', '#4ade80', '#d3ef86', '#16a32d']}
-            locations={[0, 0.3, 0.7, 1]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{
-              padding: 3,
-              borderRadius: 30,
-              shadowColor: '#22c55e',
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.6,
-              shadowRadius: 10,
-              elevation: 8,
-            }}
-          >
-            <Image
-              source={{ uri: item.user.avatar }}
-              style={{ 
-                width: 56, 
-                height: 56, 
-                borderRadius: 28, 
-                borderWidth: 3, 
-                borderColor: 'black'
-              }}
-            />
-          </LinearGradient>
-          
-          {/* Botão de seguir */}
-          {!item.isFollowing && (
-            <TouchableOpacity
-              onPress={toggleFollow}
-              style={{
-                position: 'absolute',
-                bottom: -8,
-                borderRadius: 12,
-                width: 24,
-                height: 24,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-            </TouchableOpacity>
-          )}
-        </View>
+  async function toggleFollow(authorId: string) {
+    if (!user) return;
+    const isFollowing = followingIds.has(authorId);
+    const next = new Set(followingIds);
+    if (isFollowing) next.delete(authorId);
+    else next.add(authorId);
+    setFollowingIds(next);
+    const { error } = isFollowing
+      ? await unfollowUser(user.id, authorId)
+      : await followUser(user.id, authorId);
+    if (error) {
+      setFollowingIds(followingIds);
+      toast("Não foi possível atualizar. Tente de novo.");
+    }
+  }
 
-        {/* Like */}
-        <TouchableOpacity onPress={toggleLike} style={{ alignItems: 'center', marginBottom: 24 }}>
-          <Heart
-            size={32}
-            color={item.isLiked ? '#00FF40' : '#fff'}
-            fill={item.isLiked ? '#00FF40' : 'none'}
-            strokeWidth={1.5}
-          />
-          <Text style={{ color: 'white', fontSize: 13, fontWeight: '500', marginTop: 4 }}>
-            {formatNumber(item.likes)}
-          </Text>
-        </TouchableOpacity>
+  const link = current ? Linking.createURL(`/post/${current.id}`) : "";
 
-        {/* Comments */}
-        <TouchableOpacity
-          onPress={() => setShowComments(true)}
-          style={{ alignItems: 'center', marginBottom: 24 }}
-        >
-          <MessageCircle size={32} color="#fff" strokeWidth={1.5} />
-          <Text style={{ color: 'white', fontSize: 13, fontWeight: '500', marginTop: 4 }}>
-            {item.comments}
-          </Text>
-        </TouchableOpacity>
+  async function copyLink() {
+    await Clipboard.setStringAsync(link);
+    setSheet(null);
+    toast("Link copiado");
+  }
 
-        {/* Share */}
-        <TouchableOpacity onPress={() => setShowShare(true)} style={{ alignItems: 'center' }}>
-          <Share2 size={32} color="#fff" strokeWidth={1.5} />
-          <Text style={{ color: 'white', fontSize: 13, fontWeight: '500', marginTop: 4 }}>
-            {formatNumber(item.shares)}
-          </Text>
-        </TouchableOpacity>
-      </View>
+  async function shareElsewhere() {
+    setSheet(null);
+    try {
+      await Share.share({ message: link });
+    } catch {
+      // A pessoa fechou a folha de compartilhamento.
+    }
+  }
 
-      {/* Bottom Info */}
-      <LinearGradient
-        colors={['transparent', 'black']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={{
-          position: 'absolute',
-          bottom: 80,
-          left: 0,
-          right: 0,
-          paddingHorizontal: 16,
-          paddingBottom: 24,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-          <Text style={{ color: 'white', fontWeight: 'bold', fontSize: 16, marginRight: 12 }}>
-            @{item.user.username}
-          </Text>
-          {!item.isFollowing && (
-            <TouchableOpacity
-              onPress={toggleFollow}
-              style={{
-                backgroundColor: '#00FF40',
-                paddingHorizontal: 20,
-                paddingVertical: 6,
-                borderRadius: 20,
-              }}
-            >
-              <Text style={{ color: 'black', fontWeight: '600', fontSize: 14 }}>Seguir</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <Text style={{ color: 'white', fontSize: 14 }} numberOfLines={2}>
-          {item.description}
-        </Text>
-      </LinearGradient>
-    </View>
-  );
+  function notInterested() {
+    if (!current) return;
+    setHidden((prev) => new Set(prev).add(current.id));
+    setSheet(null);
+    toast("Vamos mostrar menos vídeos assim");
+  }
+
+  function switchTab(next: Tab) {
+    setTab(next);
+    setActiveIndex(0);
+  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: 'black', marginBottom:0}} >
-      <StatusBar style="light" />
-      <FlatList
-        data={klips}
-        renderItem={renderKlip}
-        keyExtractor={(item) => item.id}
-        pagingEnabled
-        showsVerticalScrollIndicator={false}
-        snapToInterval={SCREEN_HEIGHT}
-        snapToAlignment="start"
-        decelerationRate="fast"
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={viewabilityConfig}
+    <View style={styles.container} onLayout={(e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height)}>
+      {loading || height === 0 ? (
+        <ActivityIndicator color={colors.text} style={styles.loading} />
+      ) : list.length === 0 ? (
+        <View style={styles.empty}>
+          <View style={styles.emptyIcon}>
+            <Video size={36} color={colors.textDim} strokeWidth={1.6} />
+          </View>
+          <Text style={styles.emptyTitle}>
+            {tab === "following" ? "Nenhum vídeo de quem você segue" : "Nenhum vídeo ainda"}
+          </Text>
+          <Text style={styles.emptyText}>
+            {tab === "following"
+              ? "Siga criadores para ver os vídeos deles aqui."
+              : "Os vídeos publicados no Strivo aparecem aqui."}
+          </Text>
+          <Button
+            label="Criar vídeo"
+            shape="pill"
+            onPress={() => router.push("/screens/create/create-post")}
+            style={{ marginTop: 10 }}
+          />
+        </View>
+      ) : (
+        <FlatList
+          data={list}
+          keyExtractor={(v) => String(v.id)}
+          pagingEnabled
+          showsVerticalScrollIndicator={false}
+          getItemLayout={(_, index) => ({ length: height, offset: height * index, index })}
+          viewabilityConfigCallbackPairs={viewabilityPairs}
+          windowSize={3}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          renderItem={({ item, index }) => (
+            <VideoSlide
+              item={item}
+              height={height}
+              active={index === activeIndex && sheet === null}
+              liked={!!stats[item.id]?.likedByMe}
+              likeCount={stats[item.id]?.likeCount ?? 0}
+              commentCount={stats[item.id]?.commentCount ?? 0}
+              following={followingIds.has(item.author.id)}
+              isOwn={item.author.id === user?.id}
+              onLike={() => toggleLike(item.id)}
+              onComments={() => setSheet("comments")}
+              onShare={() => setSheet("share")}
+              onMore={() => setSheet("more")}
+              onFollow={() => toggleFollow(item.author.id)}
+              onAuthor={() =>
+                router.push({ pathname: "/screens/profile/other-user-profile", params: { userId: item.author.id } })
+              }
+            />
+          )}
+        />
+      )}
+
+      <SafeAreaView edges={["top"]} style={styles.topBar} pointerEvents="box-none">
+        <View style={styles.tabs}>
+          <TabButton label="Para você" selected={tab === "forYou"} onPress={() => switchTab("forYou")} />
+          <TabButton label="Seguindo" selected={tab === "following"} onPress={() => switchTab("following")} />
+        </View>
+        <Pressable
+          onPress={() => router.navigate("/(tabs)/search")}
+          style={styles.search}
+          accessibilityRole="button"
+          accessibilityLabel="Pesquisar"
+        >
+          <Search size={24} color={colors.text} strokeWidth={2} />
+        </Pressable>
+      </SafeAreaView>
+
+      <CommentsSheet
+        postId={sheet === "comments" && current ? current.id : null}
+        postAuthorId={current?.author.id}
+        onClose={() => setSheet(null)}
+        onCountChange={onCommentCount}
       />
 
-      {/* Comments Modal */}
-      {/* Comments Modal */}
-      <Modal
-        visible={showComments}
-        animationType="slide"
-        onRequestClose={() => setShowComments(false)}
-        transparent={true}
-      >
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
-          activeOpacity={1}
+      <BottomSheet visible={sheet === "share"} onClose={() => setSheet(null)} title="Compartilhar vídeo" scrollable={false}>
+        <MenuRow icon={<Link2 size={20} color={colors.text} />} label="Copiar link" onPress={copyLink} />
+        <MenuRow icon={<Share2 size={20} color={colors.text} />} label="Compartilhar em outro app" onPress={shareElsewhere} />
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === "more"} onClose={() => setSheet(null)} scrollable={false}>
+        <MenuRow icon={<Link2 size={20} color={colors.text} />} label="Copiar link" onPress={copyLink} />
+        <MenuRow icon={<EyeOff size={20} color={colors.text} />} label="Não tenho interesse" onPress={notInterested} />
+        <MenuRow
+          icon={<Flag size={20} color={colors.danger} />}
+          label="Denunciar"
+          danger
           onPress={() => {
-            Keyboard.dismiss();
-            setShowComments(false);
+            setSheet(null);
+            toast("Denúncias ainda não estão disponíveis");
           }}
         />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={0}
-        >
-          <View
-            style={{
-              backgroundColor: '#1F1F1F',
-              borderTopLeftRadius: 12,
-              borderTopRightRadius: 12,
-              height: SCREEN_HEIGHT * 0.65,
-            }}
-          >
-            {/* Header */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingVertical: 12,
-                borderBottomWidth: 0.5,
-                borderBottomColor: '#2a2a2a',
-                position: 'relative',
-              }}
-            >
-              <View
-                style={{
-                  width: 36,
-                  height: 4,
-                  backgroundColor: '#3a3a3a',
-                  borderRadius: 2,
-                  position: 'absolute',
-                  top: 8,
-                }}
-              />
-              <Text style={{ color: '#A0A0A0', fontWeight: '600', fontSize: 15, marginTop: 12 }}>
-                Comentários
-              </Text>
-            </View>
-
-            {/* Comments List */}
-            <FlatList
-              data={comments}
-              renderItem={renderComment}
-              keyExtractor={(item) => item.id}
-              style={{ flex: 1 }}
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 8 }}
-            />
-
-            {/* Preview da imagem selecionada */}
-            {selectedImage && (
-              <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, backgroundColor: '#1F1F1F' }}>
-                <View style={{ position: 'relative', width: 80 }}>
-                  <Image
-                    source={{ uri: selectedImage }}
-                    style={{ width: 80, height: 80, borderRadius: 8 }}
-                  />
-                  <TouchableOpacity
-                    onPress={() => setSelectedImage(null)}
-                    style={{
-                      position: 'absolute',
-                      top: -6,
-                      right: -6,
-                      backgroundColor: '#000',
-                      borderRadius: 12,
-                      padding: 4,
-                    }}
-                  >
-                    <X size={14} color="#fff" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-
-            {/* Comment Input */}
-            <View
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                paddingBottom: Platform.OS === 'ios' ? 10 : 10,
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#1F1F1F',
-                borderTopWidth: 0.5,
-                borderTopColor: '#2a2a2a',
-              }}
-            >
-              <Image
-                source={{ uri: 'https://i.pravatar.cc/150?img=20' }}
-                style={{ width: 32, height: 32, borderRadius: 16, marginRight: 10 }}
-              />
-
-              <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: '#2a2a2a',
-                  borderRadius: 24,
-                  borderWidth: 1,
-                  borderColor: '#3a3a3a',
-                  paddingHorizontal: 14,
-                  paddingVertical: 8,
-                }}
-              >
-                <TextInput
-                  value={commentText}
-                  onChangeText={setCommentText}
-                  placeholder="Comente..."
-                  placeholderTextColor="#6B7280"
-                  style={{
-                    flex: 1,
-                    color: 'white',
-                    fontSize: 14,
-                    paddingVertical: 0,
-                  }}
-                  onFocus={() => setIsCommentInputFocused(true)}
-                  onBlur={() => setIsCommentInputFocused(false)}
-                  onSubmitEditing={handleAddComment}
-                  multiline={false}
-                />
-
-                <TouchableOpacity
-                  style={{ marginLeft: 8 }}
-                  onPress={() => setSelectedImage('https://picsum.photos/400/300')}
-                >
-                  <Camera size={18} color="#9CA3AF" />
-                </TouchableOpacity>
-              </View>
-
-              {(commentText.trim() || selectedImage) && (
-                <TouchableOpacity
-                  onPress={handleAddComment}
-                  style={{
-                    marginLeft: 10,
-                  }}
-                >
-                  <Text style={{ color: '#00FF40', fontWeight: '600', fontSize: 15 }}>
-                    Enviar
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* Share Modal */}
-      <ShareModal
-        visible={showShare}
-        onClose={() => setShowShare(false)}
-        recentContacts={recentContacts}
-      />
-      <ReelsOptions visible={reelsOptionsVisible} onClose={() => setReelsOptionsVisible(false)} />
+      </BottomSheet>
     </View>
   );
-};
+}
 
-export default KlipsScreen;
+function TabButton({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.tab, selected && styles.tabSelected]}
+      accessibilityRole="tab"
+      accessibilityState={{ selected }}
+    >
+      <Text style={[styles.tabText, selected && { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  onPress,
+  danger,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} style={styles.menuRow} accessibilityRole="button">
+      <View style={styles.menuIcon}>{icon}</View>
+      <Text style={[styles.menuText, danger && { color: colors.danger }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#000" },
+  loading: { marginTop: 120 },
+
+  topBar: { position: "absolute", top: 0, left: 0, right: 0 },
+  tabs: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 22 },
+  tab: { paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabSelected: { borderBottomColor: colors.text },
+  tabText: { color: "#B8BEC4", fontFamily: fonts.bodySemibold, fontSize: 15 },
+  search: {
+    position: "absolute",
+    right: 10,
+    bottom: 10,
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  empty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingHorizontal: 36,
+    backgroundColor: colors.bg,
+  },
+  emptyIcon: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  emptyTitle: { ...displayFont, color: colors.text, fontSize: 20, textAlign: "center" },
+  emptyText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 14, lineHeight: 21, textAlign: "center" },
+
+
+  menuRow: { height: 58, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16 },
+  menuIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    backgroundColor: "rgba(255,255,255,0.07)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuText: { flex: 1, color: colors.text, fontFamily: fonts.bodyMedium, fontSize: 15 },
+});
